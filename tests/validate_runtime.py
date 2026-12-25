@@ -103,14 +103,23 @@ def check_app_shell_assets_and_mimes() -> list[str]:
             text = raw.decode("utf-8")
             if text.count("{") != text.count("}"):
                 errors.append(f"Unbalanced CSS braces in {asset}")
-    return errors
+    # Also validate all lazy-loaded data packs JSON syntax
+    packs_dir = ROOT_DIR / "data" / "packs"
+    if packs_dir.is_dir():
+        for pf in sorted(packs_dir.glob("*.json")):
+            try:
+                json.loads(pf.read_text(encoding="utf-8"))
+            except Exception as exc:
+                errors.append(f"Invalid JSON in data/packs/{pf.name}: {exc}")
+    return errors, len(assets)
 
 
 def main() -> int:
     errors = []
     errors.extend(check_es_modules())
     errors.extend(check_dom_ids())
-    errors.extend(check_app_shell_assets_and_mimes())
+    asset_errors, asset_count = check_app_shell_assets_and_mimes()
+    errors.extend(asset_errors)
 
     if errors:
         print(f"RUNTIME VALIDATION FAILED ({len(errors)} issues):")
@@ -118,7 +127,9 @@ def main() -> int:
             print(f"  - {e}")
         return 1
 
-    print("PASS: ES Module imports/exports, DOM ID references, CSS/JSON syntax & all 21 SW app-shell assets validated.")
+    print(
+        f"PASS: ES Module imports/exports, DOM ID references, CSS/JSON syntax & all {asset_count} SW app-shell assets + packs validated."
+    )
     return 0
 
 

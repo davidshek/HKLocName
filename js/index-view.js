@@ -1,5 +1,5 @@
 /* ==========================================================================
-   index-view.js — Research Index: Official LandsD Classification + Pagination
+   index-view.js — Multi-Theme Research Index (Places, Gazetteer, Heritage & Hiking)
    ========================================================================== */
 
 import {
@@ -33,7 +33,7 @@ export function populateIndexFilters(allPlaces) {
     if (p.place_class && classCounts[p.place_class] !== undefined) {
       classCounts[p.place_class] += 1;
     }
-    if (p.era && p.tier !== 'gazetteer') eras.add(p.era);
+    if (p.tier === 'curated' && p.era) eras.add(p.era);
   }
 
   const keepClass = geoClassSel.value || 'all';
@@ -110,26 +110,20 @@ function matchFullText(place, record, query) {
   };
 
   const fields = [
-    ['地名', place.name_zh],
+    ['名稱', place.name_zh],
     ['英文名', place.name_en],
     ['別名', (place.alt_names || []).join('、')],
     ['GEO_ID', place.geo_name_id],
     ['粵拼', place.jyutping],
-    ['分類', `${labelForGeoClass(place.place_class)} ${labelForGeoType(place.place_type)} ${place.place_type || ''}`],
+    ['分類', `${labelForGeoClass(place.place_class)} ${labelForGeoType(place.place_type)} ${(place.categories || []).join(' ')}`],
     ['地區', `${place.region} ${place.district}`],
     ['提要', place.summary],
-    ['史志考述', place.origin_story],
-    [
-      '異說辨析',
-      (place.variant_theories || []).map((t) => `${t.title} ${t.detail} ${t.assessment || ''}`).join(' ')
-    ],
+    ['檔案正文', place.origin_story],
+    ['異說辨析', (place.variant_theories || []).map((t) => `${t.title} ${t.detail}`).join(' ')],
     ['時間線', (place.timeline || []).map((t) => `${t.period} ${t.event}`).join(' ')],
     ['文獻出處', (place.sources || []).map((s) => `${s.title} ${s.publisher} ${s.note || ''}`).join(' ')],
     ['個人筆記', (record?.notes || []).map((n) => n.text).join(' ')],
-    [
-      '補充文獻',
-      (record?.annotations || []).map((a) => `${a.title} ${a.publisher} ${a.note}`).join(' ')
-    ]
+    ['補充文獻', (record?.annotations || []).map((a) => `${a.title} ${a.publisher} ${a.note}`).join(' ')]
   ];
 
   for (const [label, text] of fields) {
@@ -168,7 +162,6 @@ export function renderIndexView({
     const rec = recordsMap.get(place.id);
     const hasContent = hasPlaceContent(place, rec, photoPlaceIds);
 
-    // Check attribute filters first
     if (geoClass !== 'all' && place.place_class !== geoClass) continue;
     if (geoType !== 'all' && place.place_type !== geoType) continue;
     if (district !== 'all' && place.district !== district) continue;
@@ -184,12 +177,12 @@ export function renderIndexView({
     const match = matchFullText(place, rec, query);
     if (!match.matched) continue;
 
-    // Tier filter
     let tierPass = true;
     if (tier === 'content') tierPass = hasContent;
     else if (tier === 'curated') tierPass = place.tier === 'curated';
     else if (tier === 'gazetteer') tierPass = Boolean(place.geo_name_id);
     else if (tier === 'custom') tierPass = Boolean(place.isCustom);
+    else if (tier !== 'all') tierPass = place.tier === tier;
 
     if (!tierPass) {
       if (tier === 'content' && query && place.tier === 'gazetteer') {
@@ -222,7 +215,6 @@ export function renderIndexView({
       const tb = b.rec?.updatedAt || '';
       return tb.localeCompare(ta);
     }
-    // Default: curated/content first within district
     const da = districtOrder.get(a.place.district) ?? 99;
     const db = districtOrder.get(b.place.district) ?? 99;
     if (da !== db) return da - db;
@@ -230,7 +222,7 @@ export function renderIndexView({
     return a.place.name_zh.localeCompare(b.place.name_zh, 'zh-HK');
   });
 
-  document.getElementById('index-result-count').textContent = `符合條件共 ${filtered.length} 處地名`;
+  document.getElementById('index-result-count').textContent = `符合條件共 ${filtered.length} 項`;
 
   const container = document.getElementById('index-results');
 
@@ -247,7 +239,7 @@ export function renderIndexView({
   if (filtered.length === 0) {
     container.innerHTML =
       bridgeBanner +
-      `<div class="empty-state">未搵到符合條件嘅地名，可切換「收錄層級」為「地政總署官方總錄」或放寬篩選條件。</div>`;
+      `<div class="empty-state">未搵到符合條件嘅條目，可切換「收錄層級」以載入古蹟文物、山野郊遊或地政總署總錄。</div>`;
     bindBridgeBanner(container, {
       allPlaces,
       recordsMap,
@@ -279,7 +271,7 @@ export function renderIndexView({
             <p class="place-row-summary">${escapeHtml(place.summary)}</p>
             <div class="place-row-tags">
               ${geoPill}
-              ${place.tier === 'curated' ? `<span class="tag-pill tag-era">${escapeHtml(place.era)}</span>` : ''}
+              ${place.tier !== 'gazetteer' && place.era ? `<span class="tag-pill tag-era">${escapeHtml(place.era)}</span>` : ''}
               ${place.isCustom ? `<span class="tag-pill tag-custom">自訂</span>` : ''}
               ${rec?.gpsVerified ? `<span class="tag-pill tag-explored">GPS 踏足</span>` : rec?.explored ? `<span class="tag-pill tag-explored">已收錄</span>` : ''}
               ${noteCount > 0 ? `<span class="tag-pill">筆記/註解 ${noteCount}</span>` : ''}
@@ -298,7 +290,7 @@ export function renderIndexView({
 
   const loadMoreHtml =
     remainingCount > 0
-      ? `<div class="load-more-wrap"><button id="btn-index-load-more" class="btn-secondary" type="button">載入更多（尚餘 ${remainingCount} 處）</button></div>`
+      ? `<div class="load-more-wrap"><button id="btn-index-load-more" class="btn-secondary" type="button">載入更多（尚餘 ${remainingCount} 項）</button></div>`
       : '';
 
   container.innerHTML = bridgeBanner + cardsHtml + loadMoreHtml;

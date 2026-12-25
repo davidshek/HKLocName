@@ -1,5 +1,5 @@
 /* ==========================================================================
-   dossier.js — Deep Research Mode Dossier & Official LandsD Gazetteer Drawer
+   dossier.js — Deep Research Dossier, LandsD Gazetteer & Heritage/Hiking Drawer
    ========================================================================== */
 
 import {
@@ -65,6 +65,20 @@ export function renderDossier({
     checkInLabel = '已收錄（點擊取消標記）';
   }
 
+  const safeOfficialImage = sanitizeUrl(place.image_url);
+  const officialImageHtml = safeOfficialImage
+    ? `
+      <div class="official-photo-wrap">
+        <img src="${escapeHtml(safeOfficialImage)}" alt="${escapeHtml(place.name_zh)}" loading="lazy" onerror="this.parentElement.style.display='none'" />
+      </div>
+    `
+    : '';
+
+  const safeDetailUrl = sanitizeUrl(place.detail_url);
+  const detailLinkHtml = safeDetailUrl
+    ? `<p style="margin:10px 0 0;"><a class="source-link" href="${escapeHtml(safeDetailUrl)}" target="_blank" rel="noopener noreferrer">查閱官方詳情頁面 ↗</a></p>`
+    : '';
+
   const originSectionHtml =
     place.tier === 'gazetteer'
       ? `
@@ -78,8 +92,10 @@ export function renderDossier({
       `
       : `
         <section class="dossier-section">
-          <h3>地名由來與史志考述</h3>
+          <h3>${place.tier === 'curated' ? '地名由來與史志考述' : '官方檔案資料'}</h3>
+          ${officialImageHtml}
           <p class="dossier-prose">${escapeHtml(place.origin_story)}</p>
+          ${detailLinkHtml}
         </section>
       `;
 
@@ -191,7 +207,7 @@ export function renderDossier({
       `
         )
         .join('')
-    : '<p class="helper-note">尚未撰寫田野筆記，隨時記錄你的現場觀察、街坊口述或讀史心得。</p>';
+    : '<p class="helper-note">尚未撰寫田野筆記，隨時記錄你的現場觀察、街坊口述或行程心得。</p>';
 
   const photosHtml = photos.length
     ? `
@@ -263,7 +279,7 @@ export function renderDossier({
       <h3>個人田野手記與現場相片</h3>
       <div>${notesListHtml}</div>
       <form id="form-add-note" class="inline-form">
-        <textarea id="field-note-input" rows="3" required placeholder="寫下實地考察見聞、舊街牌線索或重溫筆記…"></textarea>
+        <textarea id="field-note-input" rows="3" required placeholder="寫下實地考察見聞、舊街牌線索或行山紀錄…"></textarea>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <button class="btn-primary btn-sm" type="submit">新增筆記</button>
           <label class="btn-secondary btn-sm file-input-label">

@@ -9,6 +9,17 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_FILE = ROOT_DIR / "data" / "places.json"
 GAZETTEER_FILE = ROOT_DIR / "data" / "landsd_gazetteer.json"
+PACKS_DIR = ROOT_DIR / "data" / "packs"
+
+EXPECTED_PACKS = {
+    "heritage_monuments": ("monuments", "trail_points", "trail_lines", "archaeological", "sunyatsen"),
+    "heritage_graded": ("entries",),
+    "heritage_trees": ("entries",),
+    "boundaries_rural": ("villages", "historical_districts"),
+    "hiking_trails": ("trails", "geopark", "country_parks", "closed_trails"),
+    "hiking_spots": ("attractions", "viewing_points", "campsites", "tree_walks"),
+    "hiking_facilities": ("entries",),
+}
 
 VALID_GEO_CLASSES = {"Settlement", "Topographic", "Hydrographic"}
 VALID_GEO_TYPES = {
@@ -156,6 +167,44 @@ def main() -> int:
                 f"Expected >= 2700 unique official GEO_NAME_IDs matching total_official_geo_names ({total_expected}), got {len(seen_gids)}"
             )
 
+    # Validate 7 v4 official open-data packs
+    total_pack_records = 0
+    for pack_name, expected_keys in EXPECTED_PACKS.items():
+        pack_path = PACKS_DIR / f"{pack_name}.json"
+        if not pack_path.exists():
+            errors.append(f"Missing v4 data pack: {pack_path.relative_to(ROOT_DIR)}")
+            continue
+        raw_pack = pack_path.read_text(encoding="utf-8")
+        if "\ufffd" in raw_pack:
+            errors.append(f"{pack_name}.json contains garbled replacement character U+FFFD")
+        pack_data = json.loads(raw_pack)
+        pack_sources = pack_data.get("sources", [])
+        if not isinstance(pack_sources, list) or len(pack_sources) == 0:
+            errors.append(f"{pack_name}.json missing verifiable 'sources' list")
+        else:
+            for s in pack_sources:
+                if not s.get("title") or not s.get("publisher"):
+                    errors.append(f"{pack_name}.json source missing title/publisher: {s}")
+        for key in expected_keys:
+            items = pack_data.get(key)
+            if not isinstance(items, list):
+                errors.append(f"{pack_name}.json missing array '{key}'")
+                continue
+            if key != "closed_trails" and len(items) == 0:
+                errors.append(f"{pack_name}.json array '{key}' is unexpectedly empty")
+            total_pack_records += len(items)
+            # Spot-check HK bounds for point entries
+            for item in items:
+                lat = lng = None
+                if isinstance(item, dict) and "lat" in item and "lng" in item:
+                    lat, lng = item["lat"], item["lng"]
+                elif isinstance(item, list) and len(item) >= 2 and isinstance(item[-2], (int, float)) and isinstance(item[-1], (int, float)):
+                    lat, lng = item[-2], item[-1]
+                if lat is not None and lng is not None:
+                    if not (22.10 <= lat <= 22.60 and 113.80 <= lng <= 114.50):
+                        errors.append(f"{pack_name}.{key}: coordinate ({lat}, {lng}) out of HK bounds")
+                        break
+
     if errors:
         print(f"DATA VALIDATION FAILED ({len(errors)} issues):")
         for e in errors:
@@ -164,7 +213,8 @@ def main() -> int:
 
     print(
         f"PASS: data/places.json ({len(places)} curated across 18 districts) + "
-        f"data/landsd_gazetteer.json ({len(seen_gids)} official LandsD geographic names) all validated."
+        f"data/landsd_gazetteer.json ({len(seen_gids)} official LandsD geographic names) + "
+        f"7 v4 open-data packs ({total_pack_records} records) all validated."
     )
     return 0
 

@@ -96,6 +96,25 @@ def main() -> int:
             errors.append("./data/places.json must be pre-cached in sw.js")
         if "'./data/landsd_gazetteer.json'" not in sw_text:
             errors.append("./data/landsd_gazetteer.json must be pre-cached in sw.js")
+        if "/data/packs/" not in sw_text:
+            errors.append("sw.js must cache lazy-loaded /data/packs/ JSON files for offline use")
+        if "portal.csdi.gov.hk" not in sw_text:
+            errors.append("sw.js should cache CSDI historical map export tiles under TILE_CACHE_NAME")
+
+        # Verify every OVERLAY_CATALOG key in js/packs.js has a matching UI checkbox in index.html
+        packs_js = (ROOT_DIR / "js" / "packs.js").read_text(encoding="utf-8")
+        cat_match = re.search(r"export const OVERLAY_CATALOG\s*=\s*\{(.*?)\n\};", packs_js, re.S)
+        if not cat_match:
+            errors.append("Could not parse OVERLAY_CATALOG from js/packs.js")
+        else:
+            catalog_keys = set(re.findall(r"^\s*([a-z_]+)\s*:\s*\{", cat_match.group(1), re.M))
+            ui_keys = set(re.findall(r'data-overlay-layer="([^"]+)"', html_text))
+            missing_ui = catalog_keys - ui_keys
+            extra_ui = ui_keys - catalog_keys
+            if missing_ui:
+                errors.append(f"OVERLAY_CATALOG keys missing in index.html: {sorted(missing_ui)}")
+            if extra_ui:
+                errors.append(f"Unknown data-overlay-layer keys in index.html: {sorted(extra_ui)}")
 
     # 3. Manifest checks
     if manifest_path.exists():

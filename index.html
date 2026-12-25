@@ -30,7 +30,7 @@
         <div class="hud-title-wrap">
           <div class="hud-title-row">
             <h1 class="hud-title">港名誌</h1>
-            <span id="app-version-badge" class="version-badge" aria-label="應用版本">v3</span>
+            <span id="app-version-badge" class="version-badge" aria-label="應用版本">v4</span>
           </div>
           <p id="status-msg" class="status-msg" role="status" aria-live="polite">載入香港地名史志資料庫…</p>
         </div>
@@ -124,12 +124,32 @@
           </div>
         </label>
       </div>
+      <div class="hist-map-box">
+        <div class="hist-map-head">
+          <strong>香港歷史舊地圖疊加（1889–1970）</strong>
+          <small>地政總署 CSDI 官方歷史地圖（14 套）</small>
+        </div>
+        <select id="select-hist-map" aria-label="選擇香港歷史舊地圖">
+          <option value="">關閉歷史舊地圖疊加</option>
+        </select>
+        <div class="hist-opacity-row">
+          <label for="range-hist-opacity">疊加透明度</label>
+          <input id="range-hist-opacity" type="range" min="15" max="100" value="72" disabled />
+          <span id="hist-opacity-val">72%</span>
+        </div>
+        <button id="btn-fly-hist-map" class="btn-secondary btn-sm" type="button" disabled>定位至舊圖涵蓋範圍</button>
+      </div>
     </div>
 
-    <div id="legend-popover" class="hud-popover hidden" role="dialog" aria-label="地圖圖例與快速篩選">
+    <div id="legend-popover" class="hud-popover hidden" role="dialog" aria-label="探索圖層與圖例">
       <div class="popover-header">
-        <span>圖釘圖例與顯示</span>
+        <span>探索圖層與圖例</span>
         <button class="popover-close" type="button" data-close-popover aria-label="關閉">×</button>
+      </div>
+      <div class="scenario-bar" role="group" aria-label="情境預設模式">
+        <button class="scenario-btn" type="button" data-scenario="places">地名考據</button>
+        <button class="scenario-btn" type="button" data-scenario="heritage">古蹟文物</button>
+        <button class="scenario-btn" type="button" data-scenario="hiking">山野郊遊</button>
       </div>
       <ul class="legend-list">
         <li><span class="legend-dot dot-unexplored"></span><span>史志考據（墨青印記）</span></li>
@@ -137,17 +157,57 @@
         <li><span class="legend-dot dot-custom"></span><span>個人自訂地名條目（琥珀印記）</span></li>
         <li><span class="legend-dot dot-gps"></span><span>目前 GPS 位置</span></li>
       </ul>
-      <div class="gazetteer-layer-box">
-        <label class="toggle-row">
-          <input id="toggle-empty-gazetteer" type="checkbox" />
-          <span><strong>顯示未有內容之官方總錄</strong><small>預設隱藏；加入筆記或打卡即自動顯示</small></span>
-        </label>
-        <div id="gazetteer-class-filters" class="geo-class-checks disabled-group">
-          <label><input type="checkbox" data-geo-class-toggle="Settlement" checked disabled /><span class="legend-dot dot-geo-settlement"></span>居住地</label>
-          <label><input type="checkbox" data-geo-class-toggle="Topographic" checked disabled /><span class="legend-dot dot-geo-topographic"></span>地形</label>
-          <label><input type="checkbox" data-geo-class-toggle="Hydrographic" checked disabled /><span class="legend-dot dot-geo-hydrographic"></span>水文</label>
+
+      <details class="layer-group-details">
+        <summary>地政總署地名總錄（2,706 處）</summary>
+        <div class="gazetteer-layer-box">
+          <label class="toggle-row">
+            <input id="toggle-empty-gazetteer" type="checkbox" />
+            <span><strong>顯示未有內容之官方總錄</strong><small>預設隱藏；加入筆記或打卡即自動顯示</small></span>
+          </label>
+          <div id="gazetteer-class-filters" class="geo-class-checks disabled-group">
+            <label><input type="checkbox" data-geo-class-toggle="Settlement" checked disabled /><span class="legend-dot dot-geo-settlement"></span>居住地</label>
+            <label><input type="checkbox" data-geo-class-toggle="Topographic" checked disabled /><span class="legend-dot dot-geo-topographic"></span>地形</label>
+            <label><input type="checkbox" data-geo-class-toggle="Hydrographic" checked disabled /><span class="legend-dot dot-geo-hydrographic"></span>水文</label>
+          </div>
         </div>
-      </div>
+      </details>
+
+      <details class="layer-group-details">
+        <summary>歷史文物與鄉村界線（8 圖層）</summary>
+        <div class="overlay-check-list">
+          <label><input type="checkbox" data-overlay-layer="monuments" /><span class="legend-dot" style="background:#9E2A2B;"></span>法定古蹟（174）</label>
+          <label><input type="checkbox" data-overlay-layer="heritage_trails" /><span class="legend-dot" style="background:#C8553D;"></span>古蹟辦文物徑（126 站）</label>
+          <label><input type="checkbox" data-overlay-layer="archaeological" /><span class="legend-dot" style="background:#7A4E2D;"></span>考古研究地點（227）</label>
+          <label><input type="checkbox" data-overlay-layer="sunyatsen" /><span class="legend-dot" style="background:#B5651D;"></span>孫中山史蹟徑（16 站）</label>
+          <label><input type="checkbox" data-overlay-layer="graded" /><span class="legend-dot" style="background:#8C4A32;"></span>已評級歷史建築（1,182）</label>
+          <label><input type="checkbox" data-overlay-layer="ovt_trees" /><span class="legend-dot" style="background:#2F6F4E;"></span>古樹名木及石牆樹（738）</label>
+          <label><input type="checkbox" data-overlay-layer="villages" /><span class="legend-dot" style="background:#6E5A3E;"></span>現有鄉村／墟鎮分界（696）</label>
+          <label><input type="checkbox" data-overlay-layer="hist_districts" /><span class="legend-dot" style="background:#5A4A6F;"></span>歷史地方行政區界（36）</label>
+        </div>
+      </details>
+
+      <details class="layer-group-details">
+        <summary>山野郊遊與補給設施（15 圖層）</summary>
+        <div class="overlay-check-list">
+          <label><input type="checkbox" data-overlay-layer="hiking_trails" /><span class="legend-dot" style="background:#1E7A46;"></span>郊野公園遠足徑（168）</label>
+          <label><input type="checkbox" data-overlay-layer="geopark" /><span class="legend-dot" style="background:#B86B11;"></span>香港地質公園路線（16）</label>
+          <label><input type="checkbox" data-overlay-layer="closed_trails" /><span class="legend-dot" style="background:#D90429;"></span>封閉山徑警示（即時更新）</label>
+          <label><input type="checkbox" data-overlay-layer="country_parks" /><span class="legend-dot" style="background:#2D8A56;"></span>郊野公園範圍（25）</label>
+          <label><input type="checkbox" data-overlay-layer="cp_attractions" /><span class="legend-dot" style="background:#1D7874;"></span>郊野公園景點（53）</label>
+          <label><input type="checkbox" data-overlay-layer="viewing_points" /><span class="legend-dot" style="background:#2C7DA0;"></span>郊野觀景台（61）</label>
+          <label><input type="checkbox" data-overlay-layer="campsites" /><span class="legend-dot" style="background:#4F772D;"></span>官方露營場地（41）</label>
+          <label><input type="checkbox" data-overlay-layer="tree_walks" /><span class="legend-dot" style="background:#588157;"></span>樹木研習徑解說牌（212）</label>
+          <label><input type="checkbox" data-overlay-layer="fac_post" /><span class="legend-dot" style="background:#D97706;"></span>遠足徑標距柱</label>
+          <label><input type="checkbox" data-overlay-layer="fac_water" /><span class="legend-dot" style="background:#0284C7;"></span>加水站（飲水機）</label>
+          <label><input type="checkbox" data-overlay-layer="fac_toilet" /><span class="legend-dot" style="background:#475569;"></span>郊野洗手間</label>
+          <label><input type="checkbox" data-overlay-layer="fac_shelter" /><span class="legend-dot" style="background:#65A30D;"></span>涼亭／避雨亭</label>
+          <label><input type="checkbox" data-overlay-layer="fac_kiosk" /><span class="legend-dot" style="background:#EA580C;"></span>小食亭</label>
+          <label><input type="checkbox" data-overlay-layer="fac_bbq" /><span class="legend-dot" style="background:#DC2626;"></span>燒烤場地</label>
+          <label><input type="checkbox" data-overlay-layer="fac_visitor" /><span class="legend-dot" style="background:#0F766E;"></span>郊野公園遊客中心</label>
+        </div>
+      </details>
+
       <div class="legend-actions">
         <button id="btn-fit-hk" class="btn-secondary btn-sm" type="button">縮放至全港十八區</button>
         <button id="btn-map-pick-mode" class="btn-primary btn-sm" type="button">＋ 在地圖選點新增地名</button>
@@ -198,8 +258,8 @@
       <section id="view-index" class="view-panel scrollable-view" aria-label="考據索引">
         <div class="view-container">
           <div class="section-intro">
-            <h2>考據索引與地政總署地名總錄</h2>
-            <p>整合 54 處史志考據與 2,706 處地政總署官方地理名稱，按收錄層級、官方地理大類／細類、十八區與全文關鍵字系統檢索。</p>
+            <h2>多主題考據索引與官方總錄</h2>
+            <p>整合 54 處史志考據、2,706 處地政總署官方地理名稱，並按需載入法定古蹟、已評級歷史建築、古樹名木與漁護署山野郊遊資料庫。</p>
           </div>
 
           <div class="search-box-wrap">
@@ -216,10 +276,22 @@
               <span>收錄層級</span>
               <select id="filter-tier">
                 <option value="content" selected>有內容條目（預設）</option>
-                <option value="curated">僅史志考據（54 處）</option>
+                <option value="curated">史志考據（54 處）</option>
                 <option value="gazetteer">地政總署官方總錄（2,706 處）</option>
+                <option value="monument">法定古蹟（174 處）</option>
+                <option value="heritage_trail">古蹟辦文物徑（126 站）</option>
+                <option value="archaeological">考古研究地點（227 處）</option>
+                <option value="sunyatsen">孫中山史蹟徑（16 站）</option>
+                <option value="graded">已評級歷史建築（1,182 處）</option>
+                <option value="ovt_tree">古樹名木及石牆樹（738 棵）</option>
+                <option value="hiking_trail">郊野公園遠足徑（168 條）</option>
+                <option value="geopark">香港地質公園路線（16 條）</option>
+                <option value="cp_attraction">郊野公園景點（53 處）</option>
+                <option value="viewing_point">郊野觀景台（61 處）</option>
+                <option value="campsite">官方露營場地（41 處）</option>
+                <option value="tree_walk">樹木研習徑解說牌（212 處）</option>
                 <option value="custom">個人自訂條目</option>
-                <option value="all">全部條目</option>
+                <option value="all">全部已載入條目</option>
               </select>
             </label>
             <label class="filter-field">
@@ -367,12 +439,21 @@
           </div>
 
           <div class="archive-card">
+            <h3>離線探索資料包（行山／離島備用）</h3>
+            <p class="card-desc">歷史文物與山野郊遊資料包平時按需懶載入；出發遠足或到郊區前，可一鍵將全部 7 個官方分檔（約 1.4 MB）預先快取至本機，離線亦可即時查閱遠足徑、標距柱、加水站及古蹟檔案。</p>
+            <div class="archive-btn-stack">
+              <button id="btn-preload-packs" class="btn-secondary" type="button">一鍵預載全部 7 個離線探索資料包</button>
+            </div>
+            <p id="preload-status" class="helper-note" role="status"></p>
+          </div>
+
+          <div class="archive-card">
             <h3>資料出處聲明與離線狀態</h3>
             <ul class="about-list">
-              <li><strong>內置資料規模</strong>：全港十八區精選 54 處深度史志考據條目（附《粵大記》、《新安縣志》、香港地方志中心、古蹟辦、香港記憶等可查證出處），並全量整合香港地政總署開放《地理名稱》總錄共 2,706 處（居住地 1,613、地形 796、水文 297；預設僅顯示有內容條目）。</li>
-              <li><strong>地圖版權</strong>：香港官方地圖、航拍底圖及《地理名稱》數據集（<code>landsd_rcd_1648571595120_89752</code>）由香港特別行政區政府地政總署 CSDI 與 data.gov.hk 提供；後備底圖由 OpenStreetMap 貢獻者提供。</li>
-              <li><strong>iPhone 主畫面安裝</strong>：於 Safari 點擊「分享」→「加入主畫面」即可以獨立全屏模式運作並離線查閱全部考據與官方總錄。</li>
-              <li><strong>版本與快取</strong>：<span id="app-cache-ver">v3（hklocname-v3）</span></li>
+              <li><strong>內置資料規模</strong>：全港十八區 54 處深度史志考據、2,706 處地政總署《地理名稱》總錄，並透過 7 個按需分檔整合共 24 個香港特區政府開放數據集（涵蓋法定古蹟、文物徑、考古地點、1,182 處已評級歷史建築、738 棵古樹名木、696 個鄉村範圍、36 個歷史區界、168 條遠足徑、地質公園路線、露營場地、觀景台與 1,622 項郊野補給設施）。</li>
+              <li><strong>地圖與歷史舊圖版權</strong>：香港官方地圖、航拍底圖、14 套 1889–1970 歷史舊地圖疊加及《地理名稱》總錄由地政總署 CSDI 提供；文物及山野開放數據分別來自古物古蹟辦事處（AMO）、發展局（DEVB）、文體旅局（CSTB）、民政事務總署（HAD）及漁農自然護理署（AFCD）經 <code>data.gov.hk</code> 與 CSDI 發布；後備底圖由 OpenStreetMap 貢獻者提供。</li>
+              <li><strong>iPhone 主畫面安裝</strong>：於 Safari 點擊「分享」→「加入主畫面」即可以獨立全屏模式運作並離線查閱全部考據、官方總錄與已預載之探索資料包。</li>
+              <li><strong>版本與快取</strong>：<span id="app-cache-ver">v4（hklocname-v4）</span></li>
             </ul>
           </div>
         </div>
