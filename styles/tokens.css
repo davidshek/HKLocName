@@ -1,0 +1,102 @@
+/* ==========================================================================
+   港名誌 HKLocName — Design Tokens (Hong Kong Archival Cartography)
+   ========================================================================== */
+
+:root {
+  /* Light Theme — 宣紙史志檔案 */
+  --bg-paper: #F6F1E7;
+  --bg-surface: #FDFBF6;
+  --bg-muted: #ECE4D4;
+  --bg-elevated: rgba(253, 251, 246, 0.94);
+
+  --ink-primary: #1F2421;
+  --ink-secondary: #535A55;
+  --ink-tertiary: #7B8079;
+
+  --accent-cinnabar: #A8382B;
+  --accent-cinnabar-soft: rgba(168, 56, 43, 0.12);
+  --accent-teal: #235B59;
+  --accent-teal-soft: rgba(35, 91, 89, 0.12);
+  --accent-amber: #A66E1E;
+  --accent-amber-soft: rgba(166, 110, 30, 0.14);
+
+  --border-rule: #DCD2BF;
+  --border-strong: #C5B79D;
+  --shadow-soft: 0 6px 22px rgba(31, 36, 33, 0.10);
+  --shadow-sheet: 0 -8px 28px rgba(31, 36, 33, 0.14);
+
+  --font-serif: "Songti TC", "STSong", "Noto Serif TC", "PMingLiU", Georgia, serif;
+  --font-sans: "PingFang HK", "PingFang TC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+
+  --hud-height: 54px;
+  --tabbar-height: 58px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+}
+
+[data-theme="dark"] {
+  /* Dark Theme — 夜讀墨卷 */
+  --bg-paper: #15191B;
+  --bg-surface: #1E2427;
+  --bg-muted: #283034;
+  --bg-elevated: rgba(30, 36, 39, 0.95);
+
+  --ink-primary: #EFE9DC;
+  --ink-secondary: #B4AEA0;
+  --ink-tertiary: #848074;
+
+  --accent-cinnabar: #DF6859;
+  --accent-cinnabar-soft: rgba(223, 104, 89, 0.18);
+  --accent-teal: #5EB4AE;
+  --accent-teal-soft: rgba(94, 180, 174, 0.18);
+  --accent-amber: #E0AB56;
+  --accent-amber-soft: rgba(224, 171, 86, 0.18);
+
+  --border-rule: #343D42;
+  --border-strong: #4A565C;
+  --shadow-soft: 0 8px 26px rgba(0, 0, 0, 0.42);
+  --shadow-sheet: 0 -10px 30px rgba(0, 0, 0, 0.50);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hidden {
+  display: none !important;
+}

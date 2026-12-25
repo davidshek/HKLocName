@@ -1,0 +1,587 @@
+/* ==========================================================================
+   港名誌 HKLocName — iPhone PWA Layout, Safe Areas & Narrow-Screen Guards
+   ========================================================================== */
+
+.app-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-paper);
+  overflow: hidden;
+}
+
+/* --- Unified Non-Overlapping Top HUD --- */
+.top-hud {
+  position: relative;
+  z-index: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-rule);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  flex-shrink: 0;
+}
+
+.hud-brand-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0; /* Critical: prevents narrow-screen overflow & compression */
+}
+
+.seal-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--accent-cinnabar);
+  color: #FAF5EA;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 16px;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1.5px rgba(250, 245, 234, 0.55);
+}
+
+.hud-title-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hud-title-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.hud-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-muted);
+  color: var(--accent-teal);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+/* Guard against .status-msg compression on narrow iPhone screens */
+.status-msg {
+  margin: 1px 0 0;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--ink-secondary);
+  min-width: 0;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-rule);
+  border-radius: 9px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.icon-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.icon-btn:active,
+.icon-btn.active {
+  background: var(--accent-teal-soft);
+  border-color: var(--accent-teal);
+  color: var(--accent-teal);
+}
+
+[data-theme="light"] .icon-sun { display: none; }
+[data-theme="dark"] .icon-moon { display: none; }
+
+/* Extra-narrow iPhone SE (<= 375px) HUD tuning */
+@media (max-width: 375px) {
+  .top-hud {
+    padding-left: 8px;
+    padding-right: 8px;
+    gap: 6px;
+  }
+  .seal-badge {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  .hud-title {
+    font-size: 14.5px;
+  }
+  .version-badge {
+    font-size: 9.5px;
+    padding: 0 4px;
+  }
+  .icon-btn {
+    width: 31px;
+    height: 31px;
+  }
+  .icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+/* --- Compact Non-Colliding HUD Popovers --- */
+.hud-popover {
+  position: fixed;
+  top: calc(var(--hud-height) + env(safe-area-inset-top) + 8px);
+  right: 12px;
+  z-index: 650;
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  padding: 12px;
+}
+
+.popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border-rule);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.popover-close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg-muted);
+  color: var(--ink-primary);
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* --- Pick-on-Map Banner --- */
+.pick-banner {
+  position: fixed;
+  top: calc(var(--hud-height) + env(safe-area-inset-top) + 8px);
+  left: 12px;
+  right: 12px;
+  z-index: 640;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent-teal);
+  color: #FAF5EA;
+  font-size: 13px;
+  box-shadow: var(--shadow-soft);
+}
+
+/* --- Main Viewport Container --- */
+.main-content {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.view-panel {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+.view-panel.active {
+  display: block;
+}
+
+.scrollable-view {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg-paper);
+}
+
+.view-container {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 14px calc(24px + env(safe-area-inset-bottom));
+}
+
+/* --- Map Canvas & Tile Aesthetic Filters --- */
+.map-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--bg-muted);
+  touch-action: none;
+}
+
+/* Archival warm-paper tint on official LandsD basemap */
+.map-style-archival .leaflet-tile-pane {
+  filter: sepia(0.24) saturate(0.76) contrast(0.96) brightness(1.01);
+}
+
+/* Calibrated dark night-reading map filter */
+[data-theme="dark"] .map-style-archival .leaflet-tile-pane,
+[data-theme="dark"] .map-style-landsd .leaflet-tile-pane,
+[data-theme="dark"] .map-style-osm .leaflet-tile-pane {
+  filter: invert(0.90) hue-rotate(180deg) saturate(0.62) brightness(0.90) contrast(0.92);
+}
+
+[data-theme="dark"] .map-style-imagery .leaflet-tile-pane {
+  filter: brightness(0.78) contrast(1.06);
+}
+
+/* Keep Leaflet attribution neat above the peek bottom sheet */
+.leaflet-bottom.leaflet-right {
+  bottom: 84px;
+  transition: bottom 0.2s ease;
+}
+
+body.map-fullscreen .leaflet-bottom.leaflet-right {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+.leaflet-control-attribution {
+  background: var(--bg-elevated) !important;
+  color: var(--ink-secondary) !important;
+  font-size: 10px !important;
+  padding: 2px 6px !important;
+  border-radius: 6px 0 0 0;
+  max-width: 72vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.leaflet-control-attribution a {
+  color: var(--accent-teal) !important;
+}
+
+/* --- Three-State Nearby Bottom Sheet --- */
+.nearby-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 420;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-strong);
+  border-radius: 18px 18px 0 0;
+  box-shadow: var(--shadow-sheet);
+  transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.nearby-sheet.state-peek {
+  height: 78px;
+}
+
+.nearby-sheet.state-half {
+  height: 46%;
+}
+
+.nearby-sheet.state-expanded {
+  height: calc(100% - 14px);
+}
+
+.sheet-handle-bar {
+  padding: 8px 14px 10px;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+  border-bottom: 1px solid transparent;
+}
+
+.nearby-sheet:not(.state-peek) .sheet-handle-bar {
+  border-bottom-color: var(--border-rule);
+}
+
+.sheet-grabber {
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border-strong);
+  margin: 0 auto 8px;
+}
+
+.sheet-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sheet-summary-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sheet-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sheet-meta {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--bg-paper);
+  border-bottom: 1px solid var(--border-rule);
+  flex-shrink: 0;
+}
+
+.nearby-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px 12px 16px;
+}
+
+/* --- Bottom Tab Bar --- */
+.tab-bar {
+  position: relative;
+  z-index: 600;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border-rule);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  flex-shrink: 0;
+}
+
+.tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 2px;
+  border: none;
+  background: transparent;
+  color: var(--ink-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tab-btn svg {
+  width: 21px;
+  height: 21px;
+}
+
+.tab-btn.active {
+  color: var(--accent-cinnabar);
+  font-weight: 700;
+}
+
+/* --- Pure Fullscreen Map Mode (iOS Touch Safe) --- */
+body.map-fullscreen .top-hud,
+body.map-fullscreen .tab-bar,
+body.map-fullscreen .nearby-sheet {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.exit-fullscreen-pill {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+  z-index: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* --- Modal & Dossier Overlays --- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  background: rgba(18, 22, 20, 0.50);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.dossier-sheet,
+.dialog-sheet {
+  width: 100%;
+  max-width: 760px;
+  height: 94%;
+  max-height: 94vh;
+  background: var(--bg-paper);
+  border-radius: 18px 18px 0 0;
+  border-top: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-sheet);
+}
+
+.dossier-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-rule);
+  flex-shrink: 0;
+}
+
+.dossier-body,
+.dialog-form {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
+}
+
+/* --- Photo Lightbox --- */
+.lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(10, 12, 12, 0.94);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+}
+
+.lightbox-close {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top));
+  right: 14px;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.lightbox-figure {
+  margin: 0;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.lightbox-figure img {
+  max-width: 100%;
+  max-height: 76vh;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.lightbox-figure figcaption {
+  color: #EFE9DC;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* --- Toast --- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 14px);
+  transform: translateX(-50%);
+  z-index: 980;
+  max-width: min(340px, calc(100vw - 28px));
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: var(--ink-primary);
+  color: var(--bg-surface);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  box-shadow: var(--shadow-soft);
+}

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="paper" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAF5EA"/>
+      <stop offset="100%" stop-color="#ECE2CE"/>
+    </linearGradient>
+    <linearGradient id="seal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B93F31"/>
+      <stop offset="100%" stop-color="#8F2A20"/>
+    </linearGradient>
+  </defs>
+  <!-- Archival warm paper background -->
+  <rect width="512" height="512" rx="96" fill="url(#paper)"/>
+  <!-- Subtle cartographic contour & meridian rings -->
+  <circle cx="256" cy="256" r="204" fill="none" stroke="#235B59" stroke-opacity="0.16" stroke-width="3" stroke-dasharray="10 8"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#235B59" stroke-opacity="0.12" stroke-width="2"/>
+  <line x1="256" y1="36" x2="256" y2="476" stroke="#235B59" stroke-opacity="0.12" stroke-width="2"/>
+  <line x1="36" y1="256" x2="476" y2="256" stroke="#235B59" stroke-opacity="0.12" stroke-width="2"/>
+  <!-- Outer double archival border -->
+  <rect x="28" y="28" width="456" height="456" rx="72" fill="none" stroke="#235B59" stroke-width="6" stroke-opacity="0.45"/>
+  <rect x="42" y="42" width="428" height="428" rx="60" fill="none" stroke="#A8382B" stroke-width="2.5" stroke-opacity="0.35"/>
+  <!-- Compass cardinal ticks -->
+  <polygon points="256,56 266,86 246,86" fill="#235B59" fill-opacity="0.72"/>
+  <polygon points="256,456 266,426 246,426" fill="#235B59" fill-opacity="0.42"/>
+  <polygon points="56,256 86,246 86,266" fill="#235B59" fill-opacity="0.42"/>
+  <polygon points="456,256 426,246 426,266" fill="#235B59" fill-opacity="0.42"/>
+  <!-- Cinnabar Archival Seal -->
+  <rect x="128" y="128" width="256" height="256" rx="28" fill="url(#seal)"/>
+  <rect x="142" y="142" width="228" height="228" rx="18" fill="none" stroke="#FAF5EA" stroke-width="4" stroke-opacity="0.85"/>
+  <!-- Vertical traditional archival calligraphy: 港名誌 -->
+  <text x="292" y="246" text-anchor="middle" font-family="'Songti TC', 'STSong', 'PingFang TC', serif" font-weight="700" font-size="96" fill="#FAF5EA">港</text>
+  <text x="292" y="346" text-anchor="middle" font-family="'Songti TC', 'STSong', 'PingFang TC', serif" font-weight="700" font-size="96" fill="#FAF5EA">名</text>
+  <text x="194" y="294" text-anchor="middle" font-family="'Songti TC', 'STSong', 'PingFang TC', serif" font-weight="700" font-size="96" fill="#FAF5EA">誌</text>
+  <!-- Small vintage pin motif at bottom-left inside seal -->
+  <circle cx="194" cy="196" r="14" fill="none" stroke="#FAF5EA" stroke-width="4" stroke-opacity="0.85"/>
+  <circle cx="194" cy="196" r="5" fill="#FAF5EA"/>
+</svg>

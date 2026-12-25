@@ -1,0 +1,972 @@
+/* ==========================================================================
+   app.js — Main Application Bootstrap, Routing, Nearby Sheet & iOS Touch Guard
+   ========================================================================== */
+
+import {
+  HK_DISTRICTS,
+  escapeHtml,
+  formatDistance,
+  haversineMeters,
+  regionForDistrict
+} from './geo-utils.js';
+import {
+  buildMarkdownExport,
+  createEmptyRecord,
+  deleteCustomPlace,
+  deletePhoto,
+  exportFullBackup,
+  getAllCustomPlaces,
+  getAllPhotos,
+  getAllRecords,
+  getPhotosByPlace,
+  getSetting,
+  importFullBackup,
+  saveCustomPlace,
+  savePhoto,
+  saveRecord,
+  setSetting
+} from './db.js';
+import { HKMapController } from './map.js';
+import { renderDossier } from './dossier.js';
+import { populateIndexFilters, renderIndexView } from './index-view.js';
+import { renderFieldLog } from './field-log.js';
+
+const APP_VERSION = 'v2';
+const APP_CACHE_DISPLAY = `hklocname-${APP_VERSION}`;
+
+const state = {
+  builtInPlaces: [],
+  customPlaces: [],
+  allPlaces: [],
+  allPlacesMap: new Map(),
+  recordsMap: new Map(),
+  photosList: [],
+  userCoords: null,
+  activeTab: 'map',
+  nearbyFilter: 'all',
+  nearbyState: 'peek',
+  fieldSubtab: 'timeline',
+  activeDossierId: null,
+  themePref: 'system',
+  mapLayer: 'archival',
+  gpsRadius: 350,
+  fullscreen: false,
+  geoWatchId: null
+};
+
+let mapCtrl = null;
+let toastTimer = null;
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    el.classList.add('hidden');
+  }, 2600);
+}
+
+function setStatusMsg(msg) {
+  const el = document.getElementById('status-msg');
+  if (el) el.textContent = msg;
+}
+
+function rebuildPlacesIndex() {
+  state.allPlaces = [
+    ...state.builtInPlaces,
+    ...state.customPlaces.map((c) => ({ ...c, isCustom: true }))
+  ];
+  state.allPlacesMap = new Map(state.allPlaces.map((p) => [p.id, p]));
+}
+
+function applyTheme(pref) {
+  state.themePref = pref;
+  let effective = pref;
+  if (pref === 'system') {
+    effective = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('data-theme', effective);
+  const metaTheme = document.getElementById('meta-theme-color');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', effective === 'dark' ? '#15191B' : '#F6F1E7');
+  }
+  const sel = document.getElementById('select-theme-pref');
+  if (sel) sel.value = pref;
+}
+
+function closePopovers() {
+  document.getElementById('layer-popover').classList.add('hidden');
+  document.getElementById('legend-popover').classList.add('hidden');
+  document.getElementById('btn-layer').setAttribute('aria-expanded', 'false');
+  document.getElementById('btn-legend').setAttribute('aria-expanded', 'false');
+}
+
+function setFullscreen(enabled) {
+  state.fullscreen = enabled;
+  closePopovers();
+  document.body.classList.toggle('map-fullscreen', enabled);
+  const exitPill = document.getElementById('btn-exit-fullscreen');
+  exitPill.classList.toggle('hidden', !enabled);
+  document.getElementById('btn-fullscreen').setAttribute('aria-pressed', String(enabled));
+
+  // iOS Safari touch-recovery guard: ensure no stale focus or blocked pointer-events after exiting fullscreen
+  if (!enabled) {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    document.body.style.pointerEvents = '';
+    document.getElementById('app').style.pointerEvents = '';
+  }
+
+  if (mapCtrl) {
+    mapCtrl.invalidate();
+  }
+}
+
+function switchTab(tabKey) {
+  closePopovers();
+  if (state.fullscreen && tabKey !== 'map') {
+    setFullscreen(false);
+  }
+  state.activeTab = tabKey;
+
+  document.querySelectorAll('.view-panel').forEach((p) => p.classList.remove('active'));
+  document.getElementById(`view-${tabKey}`)?.classList.add('active');
+
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    const active = btn.dataset.tab === tabKey;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  if (tabKey === 'map' && mapCtrl) {
+    mapCtrl.invalidate();
+  } else if (tabKey === 'index') {
+    renderIndex();
+  } else if (tabKey === 'field') {
+    renderField();
+  }
+}
+
+function setNearbySheetState(nextState) {
+  state.nearbyState = nextState;
+  const sheet = document.getElementById('nearby-sheet');
+  sheet.classList.remove('state-peek', 'state-half', 'state-expanded');
+  sheet.classList.add(`state-${nextState}`);
+  const toggleBtn = document.getElementById('btn-nearby-toggle');
+  if (toggleBtn) {
+    toggleBtn.textContent = nextState === 'peek' ? '展開' : nextState === 'half' ? '全展' : '收合';
+  }
+}
+
+function renderNearbyList() {
+  const listEl = document.getElementById('nearby-list');
+  const metaEl = document.getElementById('nearby-meta');
+  const headingEl = document.getElementById('nearby-heading');
+
+  let items = state.allPlaces.map((place) => {
+    const rec = state.recordsMap.get(place.id);
+    const dist = state.userCoords
+      ? haversineMeters(state.userCoords.lat, state.userCoords.lng, place.lat, place.lng)
+      : null;
+    return { place, rec, dist };
+  });
+
+  if (state.nearbyFilter === 'unexplored') {
+    items = items.filter((i) => !i.rec?.explored);
+  } else if (state.nearbyFilter === 'explored') {
+    items = items.filter((i) => i.rec?.explored);
+  }
+
+  if (state.userCoords) {
+    items.sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
+    headingEl.textContent = '附近歷史地名（按距離）';
+    const nearest = items[0];
+    metaEl.textContent = nearest
+      ? `最近：${nearest.place.name_zh}（${formatDistance(nearest.dist)}）· 共 ${items.length} 處`
+      : `目前篩選無條目`;
+  } else {
+    headingEl.textContent = '全港歷史地名一覽';
+    metaEl.textContent = `全港 18 區共 ${items.length} 處考據條目 · 點擊定位按距離排序`;
+  }
+
+  if (!items.length) {
+    listEl.innerHTML = `<div class="empty-state">目前篩選下暫無地名條目。</div>`;
+    return;
+  }
+
+  listEl.innerHTML = items
+    .map(({ place, rec, dist }) => `
+      <article class="place-row-card" role="listitem" data-place-id="${escapeHtml(place.id)}">
+        <div class="place-row-main">
+          <div class="place-row-title-line">
+            <h3 class="place-row-title">${escapeHtml(place.name_zh)}</h3>
+            <span class="place-row-en">${escapeHtml(place.name_en || '')}</span>
+          </div>
+          <p class="place-row-summary">${escapeHtml(place.summary)}</p>
+          <div class="place-row-tags">
+            <span class="tag-pill tag-era">${escapeHtml(place.era)}</span>
+            ${place.isCustom ? `<span class="tag-pill tag-custom">自訂</span>` : ''}
+            ${rec?.gpsVerified ? `<span class="tag-pill tag-explored">GPS 踏足</span>` : rec?.explored ? `<span class="tag-pill tag-explored">已收錄</span>` : ''}
+          </div>
+        </div>
+        <div class="place-row-side">
+          ${dist != null ? `<span class="dist-badge">${escapeHtml(formatDistance(dist))}</span>` : ''}
+          <span class="district-pill">${escapeHtml(place.district)}</span>
+        </div>
+      </article>
+    `)
+    .join('');
+
+  listEl.querySelectorAll('[data-place-id]').forEach((card) => {
+    card.addEventListener('click', () => {
+      openPlaceDossier(card.dataset.placeId);
+    });
+  });
+}
+
+function renderIndex() {
+  renderIndexView({
+    allPlaces: state.allPlaces,
+    recordsMap: state.recordsMap,
+    userCoords: state.userCoords,
+    onOpenPlace: openPlaceDossier,
+    onLocatePlace: locatePlaceOnMap
+  });
+}
+
+function renderField() {
+  renderFieldLog({
+    activeSubtab: state.fieldSubtab,
+    allPlacesMap: state.allPlacesMap,
+    customPlaces: state.customPlaces,
+    recordsMap: state.recordsMap,
+    photosList: state.photosList,
+    callbacks: {
+      onOpenPlace: openPlaceDossier,
+      onLocatePlace: locatePlaceOnMap,
+      onEditCustomPlace: openCustomPlaceModal,
+      onViewPhoto: openPhotoLightbox
+    }
+  });
+}
+
+function refreshAllViews() {
+  if (mapCtrl) {
+    mapCtrl.renderPins(state.allPlaces, state.recordsMap);
+  }
+  populateIndexFilters(state.allPlaces);
+  renderNearbyList();
+  if (state.activeTab === 'index') renderIndex();
+  if (state.activeTab === 'field') renderField();
+}
+
+function locatePlaceOnMap(placeId) {
+  const place = state.allPlacesMap.get(placeId);
+  if (!place) return;
+  closeDossier();
+  switchTab('map');
+  setNearbySheetState('peek');
+  mapCtrl.flyToPlace(place, 15);
+}
+
+async function openPlaceDossier(placeId) {
+  const place = state.allPlacesMap.get(placeId);
+  if (!place) return;
+  state.activeDossierId = placeId;
+
+  const rec = state.recordsMap.get(placeId) || createEmptyRecord(placeId);
+  const photos = await getPhotosByPlace(placeId);
+
+  const bmBtn = document.getElementById('btn-dossier-bookmark');
+  bmBtn.classList.toggle('bookmarked', Boolean(rec.bookmarked));
+  bmBtn.setAttribute('aria-pressed', String(Boolean(rec.bookmarked)));
+
+  renderDossier({
+    containerEl: document.getElementById('dossier-body'),
+    place,
+    record: rec,
+    photos,
+    allPlacesMap: state.allPlacesMap,
+    userCoords: state.userCoords,
+    gpsRadius: state.gpsRadius,
+    callbacks: {
+      onToggleCheckIn: handleToggleCheckIn,
+      onOpenPlace: openPlaceDossier,
+      onEditCustomPlace: (p) => {
+        closeDossier();
+        openCustomPlaceModal(p);
+      },
+      onAddAnnotation: handleAddAnnotation,
+      onDeleteAnnotation: handleDeleteAnnotation,
+      onAddNote: handleAddNote,
+      onDeleteNote: handleDeleteNote,
+      onAddPhoto: handleAddPhoto,
+      onDeletePhoto: handleDeletePhoto,
+      onViewPhoto: openPhotoLightbox,
+      onError: (msg) => showToast(msg)
+    }
+  });
+
+  document.getElementById('dossier-overlay').classList.remove('hidden');
+}
+
+function closeDossier() {
+  state.activeDossierId = null;
+  document.getElementById('dossier-overlay').classList.add('hidden');
+  if (state.activeTab === 'map' && mapCtrl) {
+    mapCtrl.invalidate();
+  }
+}
+
+async function handleToggleCheckIn(place, withinGps) {
+  const rec = state.recordsMap.get(place.id)
+    ? { ...state.recordsMap.get(place.id) }
+    : createEmptyRecord(place.id);
+
+  if (rec.gpsVerified) {
+    rec.explored = false;
+    rec.gpsVerified = false;
+    rec.visitedAt = null;
+    showToast('已取消打卡標記');
+  } else if (rec.explored && withinGps) {
+    rec.gpsVerified = true;
+    rec.visitedAt = new Date().toISOString();
+    rec.visitedCoords = { ...state.userCoords };
+    showToast('已升級為實地 GPS 踏足打卡');
+  } else if (rec.explored) {
+    rec.explored = false;
+    rec.visitedAt = null;
+    showToast('已取消收錄標記');
+  } else {
+    rec.explored = true;
+    rec.gpsVerified = withinGps;
+    rec.visitedAt = new Date().toISOString();
+    rec.visitedCoords = state.userCoords ? { ...state.userCoords } : null;
+    showToast(withinGps ? '完成實地 GPS 踏足打卡！' : '已標記為已探索收錄');
+  }
+  rec.updatedAt = new Date().toISOString();
+  await saveRecord(rec);
+  state.recordsMap.set(place.id, rec);
+  refreshAllViews();
+  await openPlaceDossier(place.id);
+}
+
+async function handleToggleBookmark() {
+  if (!state.activeDossierId) return;
+  const placeId = state.activeDossierId;
+  const rec = state.recordsMap.get(placeId)
+    ? { ...state.recordsMap.get(placeId) }
+    : createEmptyRecord(placeId);
+  rec.bookmarked = !rec.bookmarked;
+  rec.updatedAt = new Date().toISOString();
+  await saveRecord(rec);
+  state.recordsMap.set(placeId, rec);
+  showToast(rec.bookmarked ? '已加入書籤收藏' : '已移除書籤');
+  refreshAllViews();
+  await openPlaceDossier(placeId);
+}
+
+async function handleAddAnnotation(placeId, { title, publisher, url, note }) {
+  const rec = state.recordsMap.get(placeId)
+    ? { ...state.recordsMap.get(placeId) }
+    : createEmptyRecord(placeId);
+  rec.annotations = [
+    ...(rec.annotations || []),
+    {
+      id: `ann-${Date.now()}`,
+      title,
+      publisher,
+      url,
+      note,
+      createdAt: new Date().toISOString()
+    }
+  ];
+  rec.updatedAt = new Date().toISOString();
+  await saveRecord(rec);
+  state.recordsMap.set(placeId, rec);
+  showToast('已儲存補充文獻註解');
+  refreshAllViews();
+  await openPlaceDossier(placeId);
+}
+
+async function handleDeleteAnnotation(placeId, annId) {
+  const rec = state.recordsMap.get(placeId);
+  if (!rec) return;
+  const updated = {
+    ...rec,
+    annotations: (rec.annotations || []).filter((a) => a.id !== annId),
+    updatedAt: new Date().toISOString()
+  };
+  await saveRecord(updated);
+  state.recordsMap.set(placeId, updated);
+  showToast('已刪除補充文獻');
+  refreshAllViews();
+  await openPlaceDossier(placeId);
+}
+
+async function handleAddNote(placeId, text) {
+  const rec = state.recordsMap.get(placeId)
+    ? { ...state.recordsMap.get(placeId) }
+    : createEmptyRecord(placeId);
+  rec.notes = [
+    {
+      id: `note-${Date.now()}`,
+      text,
+      createdAt: new Date().toISOString()
+    },
+    ...(rec.notes || [])
+  ];
+  rec.updatedAt = new Date().toISOString();
+  await saveRecord(rec);
+  state.recordsMap.set(placeId, rec);
+  showToast('已新增田野筆記');
+  refreshAllViews();
+  await openPlaceDossier(placeId);
+}
+
+async function handleDeleteNote(placeId, noteId) {
+  const rec = state.recordsMap.get(placeId);
+  if (!rec) return;
+  const updated = {
+    ...rec,
+    notes: (rec.notes || []).filter((n) => n.id !== noteId),
+    updatedAt: new Date().toISOString()
+  };
+  await saveRecord(updated);
+  state.recordsMap.set(placeId, updated);
+  showToast('已刪除筆記');
+  refreshAllViews();
+  await openPlaceDossier(placeId);
+}
+
+async function handleAddPhoto(placeId, { dataUrl, caption }) {
+  const photo = {
+    id: `photo-${Date.now()}`,
+    placeId,
+    dataUrl,
+    caption,
+    createdAt: new Date().toISOString()
+  };
+  await savePhoto(photo);
+  state.photosList.push(photo);
+  showToast('已儲存壓縮現場相片');
+  refreshAllViews();
+  await openPlaceDossier(placeId);
+}
+
+async function handleDeletePhoto(placeId, photoId) {
+  await deletePhoto(photoId);
+  state.photosList = state.photosList.filter((p) => p.id !== photoId);
+  showToast('已刪除現場相片');
+  refreshAllViews();
+  if (state.activeDossierId === placeId) {
+    await openPlaceDossier(placeId);
+  }
+}
+
+function openPhotoLightbox(photo) {
+  const img = document.getElementById('lightbox-img');
+  const cap = document.getElementById('lightbox-caption');
+  const place = state.allPlacesMap.get(photo.placeId);
+  img.src = photo.dataUrl;
+  cap.textContent = `${place ? place.name_zh + ' · ' : ''}${photo.caption || '現場田野相片'}`;
+  document.getElementById('photo-lightbox').classList.remove('hidden');
+}
+
+function closePhotoLightbox() {
+  document.getElementById('photo-lightbox').classList.add('hidden');
+  document.getElementById('lightbox-img').removeAttribute('src');
+}
+
+// --- Custom Place Modal & Map Coordinate Picker ---
+function populateCustomDistrictSelect() {
+  const sel = document.getElementById('cp-district');
+  sel.innerHTML = HK_DISTRICTS.map(
+    (d) => `<option value="${escapeHtml(d.district)}">${escapeHtml(d.region)} · ${escapeHtml(d.district)}</option>`
+  ).join('');
+}
+
+function openCustomPlaceModal(existingPlace = null, presetCoords = null) {
+  const modal = document.getElementById('custom-place-modal');
+  const form = document.getElementById('custom-place-form');
+  form.reset();
+
+  const delBtn = document.getElementById('btn-delete-custom');
+  const titleEl = document.getElementById('custom-modal-title');
+
+  if (existingPlace) {
+    titleEl.textContent = '編輯自訂香港地名';
+    document.getElementById('cp-id').value = existingPlace.id;
+    document.getElementById('cp-name-zh').value = existingPlace.name_zh || '';
+    document.getElementById('cp-name-en').value = existingPlace.name_en || '';
+    document.getElementById('cp-alt-names').value = (existingPlace.alt_names || []).join('、');
+    document.getElementById('cp-jyutping').value = existingPlace.jyutping || '';
+    document.getElementById('cp-district').value = existingPlace.district || '中西區';
+    document.getElementById('cp-era').value = existingPlace.era || '清代';
+    document.getElementById('cp-lat').value = existingPlace.lat;
+    document.getElementById('cp-lng').value = existingPlace.lng;
+    document.getElementById('cp-categories').value = (existingPlace.categories || []).join(', ');
+    document.getElementById('cp-summary').value = existingPlace.summary || '';
+    document.getElementById('cp-story').value = existingPlace.origin_story || '';
+    const firstSource = existingPlace.sources?.[0] || {};
+    document.getElementById('cp-source-title').value = firstSource.title || '';
+    document.getElementById('cp-source-publisher').value = firstSource.publisher || '';
+    document.getElementById('cp-source-url').value = firstSource.url || '';
+    delBtn.classList.remove('hidden');
+  } else {
+    titleEl.textContent = '新增自訂香港地名';
+    document.getElementById('cp-id').value = '';
+    if (presetCoords) {
+      document.getElementById('cp-lat').value = presetCoords.lat;
+      document.getElementById('cp-lng').value = presetCoords.lng;
+    } else if (state.userCoords) {
+      document.getElementById('cp-lat').value = Number(state.userCoords.lat.toFixed(5));
+      document.getElementById('cp-lng').value = Number(state.userCoords.lng.toFixed(5));
+    }
+    delBtn.classList.add('hidden');
+  }
+
+  modal.classList.remove('hidden');
+}
+
+function closeCustomPlaceModal() {
+  document.getElementById('custom-place-modal').classList.add('hidden');
+}
+
+function enterMapPickMode() {
+  closePopovers();
+  closeCustomPlaceModal();
+  switchTab('map');
+  setNearbySheetState('peek');
+  document.getElementById('pick-banner').classList.remove('hidden');
+  mapCtrl.setPickMode(true);
+}
+
+function cancelMapPickMode() {
+  document.getElementById('pick-banner').classList.add('hidden');
+  mapCtrl?.setPickMode(false);
+}
+
+// --- GPS Geolocation ---
+function requestGPSLocation(panTo = true) {
+  if (!('geolocation' in navigator)) {
+    setStatusMsg('此瀏覽器不支援 GPS 定位');
+    showToast('裝置不支援 GPS 定位');
+    return;
+  }
+
+  setStatusMsg('正在取得 GPS 定位…');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      state.userCoords = { lat: latitude, lng: longitude, accuracy };
+      mapCtrl.updateUserLocation(latitude, longitude, accuracy, panTo);
+      setStatusMsg(`已定位（精度約 ${Math.round(accuracy)}m）`);
+      renderNearbyList();
+      if (state.activeTab === 'index') renderIndex();
+    },
+    (err) => {
+      const msg =
+        err.code === 1
+          ? '未授權定位權限（請於 Safari 設定開啟）'
+          : '暫時未能取得 GPS 訊號';
+      setStatusMsg(msg);
+      if (panTo) showToast(msg);
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+  );
+}
+
+// --- Export / Import Helpers ---
+function triggerDownload(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function bindEvents() {
+  // Bottom Tab Navigation
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // Top HUD actions
+  document.getElementById('btn-locate').addEventListener('click', () => {
+    switchTab('map');
+    requestGPSLocation(true);
+  });
+
+  document.getElementById('btn-layer').addEventListener('click', () => {
+    const pop = document.getElementById('layer-popover');
+    const willOpen = pop.classList.contains('hidden');
+    closePopovers();
+    if (willOpen) {
+      pop.classList.remove('hidden');
+      document.getElementById('btn-layer').setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  document.getElementById('btn-legend').addEventListener('click', () => {
+    const pop = document.getElementById('legend-popover');
+    const willOpen = pop.classList.contains('hidden');
+    closePopovers();
+    if (willOpen) {
+      pop.classList.remove('hidden');
+      document.getElementById('btn-legend').setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  document.querySelectorAll('[data-close-popover]').forEach((btn) => {
+    btn.addEventListener('click', closePopovers);
+  });
+
+  document.querySelectorAll('input[name="map-layer"]').forEach((radio) => {
+    radio.addEventListener('change', async () => {
+      if (!radio.checked) return;
+      state.mapLayer = radio.value;
+      mapCtrl.setLayer(radio.value);
+      await setSetting('mapLayer', radio.value);
+      closePopovers();
+    });
+  });
+
+  document.getElementById('btn-fit-hk').addEventListener('click', () => {
+    closePopovers();
+    switchTab('map');
+    mapCtrl.fitHongKong();
+  });
+
+  document.getElementById('btn-map-pick-mode').addEventListener('click', enterMapPickMode);
+  document.getElementById('btn-quick-add-place').addEventListener('click', enterMapPickMode);
+  document.getElementById('btn-cancel-pick').addEventListener('click', cancelMapPickMode);
+
+  document.getElementById('btn-theme').addEventListener('click', async () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    await setSetting('theme', next);
+  });
+
+  document.getElementById('btn-fullscreen').addEventListener('click', () => {
+    switchTab('map');
+    setFullscreen(!state.fullscreen);
+  });
+
+  document.getElementById('btn-exit-fullscreen').addEventListener('click', () => {
+    setFullscreen(false);
+  });
+
+  // Nearby Bottom Sheet handle & touch swipe
+  const handleBar = document.getElementById('sheet-handle-bar');
+  const cycleSheet = () => {
+    const next =
+      state.nearbyState === 'peek'
+        ? 'half'
+        : state.nearbyState === 'half'
+          ? 'expanded'
+          : 'peek';
+    setNearbySheetState(next);
+  };
+  handleBar.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-nearby-toggle')) return;
+    cycleSheet();
+  });
+  document.getElementById('btn-nearby-toggle').addEventListener('click', cycleSheet);
+
+  let touchStartY = null;
+  handleBar.addEventListener(
+    'touchstart',
+    (e) => {
+      touchStartY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+  handleBar.addEventListener(
+    'touchend',
+    (e) => {
+      if (touchStartY == null) return;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartY = null;
+      if (Math.abs(dy) < 28) return;
+      if (dy < 0) {
+        setNearbySheetState(state.nearbyState === 'peek' ? 'half' : 'expanded');
+      } else {
+        setNearbySheetState(state.nearbyState === 'expanded' ? 'half' : 'peek');
+      }
+    },
+    { passive: true }
+  );
+
+  document.querySelectorAll('[data-nearby-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.nearbyFilter = btn.dataset.nearbyFilter;
+      document.querySelectorAll('[data-nearby-filter]').forEach((b) =>
+        b.classList.toggle('active', b === btn)
+      );
+      renderNearbyList();
+    });
+  });
+
+  // Dossier overlay buttons
+  document.getElementById('btn-close-dossier').addEventListener('click', closeDossier);
+  document.getElementById('dossier-overlay').addEventListener('click', (e) => {
+    if (e.target.id === 'dossier-overlay') closeDossier();
+  });
+  document.getElementById('btn-dossier-locate').addEventListener('click', () => {
+    if (state.activeDossierId) locatePlaceOnMap(state.activeDossierId);
+  });
+  document.getElementById('btn-dossier-bookmark').addEventListener('click', handleToggleBookmark);
+
+  // Index filters
+  ['index-search', 'filter-era', 'filter-category', 'filter-district', 'filter-status', 'index-sort'].forEach(
+    (id) => {
+      const el = document.getElementById(id);
+      el.addEventListener(id === 'index-search' ? 'input' : 'change', renderIndex);
+    }
+  );
+  document.getElementById('btn-clear-search').addEventListener('click', () => {
+    document.getElementById('index-search').value = '';
+    renderIndex();
+  });
+
+  // Field Log subtabs & Custom Place modal
+  document.querySelectorAll('[data-field-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.fieldSubtab = btn.dataset.fieldTab;
+      document.querySelectorAll('[data-field-tab]').forEach((b) =>
+        b.classList.toggle('active', b === btn)
+      );
+      renderField();
+    });
+  });
+
+  document.getElementById('btn-open-custom-modal').addEventListener('click', () => {
+    openCustomPlaceModal(null);
+  });
+  document.getElementById('btn-close-custom-modal').addEventListener('click', closeCustomPlaceModal);
+  document.getElementById('custom-place-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'custom-place-modal') closeCustomPlaceModal();
+  });
+
+  document.getElementById('btn-cp-use-gps').addEventListener('click', () => {
+    if (state.userCoords) {
+      document.getElementById('cp-lat').value = Number(state.userCoords.lat.toFixed(5));
+      document.getElementById('cp-lng').value = Number(state.userCoords.lng.toFixed(5));
+      showToast('已填入目前 GPS 座標');
+    } else {
+      requestGPSLocation(false);
+      showToast('正在請求 GPS，取得後請再按一次');
+    }
+  });
+
+  document.getElementById('btn-cp-pick-map').addEventListener('click', enterMapPickMode);
+
+  document.getElementById('custom-place-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('cp-id').value || `custom-${Date.now()}`;
+    const district = document.getElementById('cp-district').value;
+    const altRaw = document.getElementById('cp-alt-names').value.trim();
+    const catRaw = document.getElementById('cp-categories').value.trim();
+
+    const customPlace = {
+      id,
+      isCustom: true,
+      name_zh: document.getElementById('cp-name-zh').value.trim(),
+      name_en: document.getElementById('cp-name-en').value.trim(),
+      alt_names: altRaw ? altRaw.split(/[、,，]/).map((s) => s.trim()).filter(Boolean) : [],
+      jyutping: document.getElementById('cp-jyutping').value.trim(),
+      district,
+      region: regionForDistrict(district),
+      lat: Number(document.getElementById('cp-lat').value),
+      lng: Number(document.getElementById('cp-lng').value),
+      era: document.getElementById('cp-era').value,
+      categories: catRaw ? catRaw.split(/[、,，]/).map((s) => s.trim()).filter(Boolean) : ['個人田野考察'],
+      summary: document.getElementById('cp-summary').value.trim(),
+      origin_story: document.getElementById('cp-story').value.trim(),
+      variant_theories: [],
+      timeline: [],
+      related_ids: [],
+      sources: [
+        {
+          title: document.getElementById('cp-source-title').value.trim(),
+          publisher: document.getElementById('cp-source-publisher').value.trim() || '個人田野考證',
+          url: document.getElementById('cp-source-url').value.trim(),
+          note: '使用者自訂收錄出處'
+        }
+      ],
+      updatedAt: new Date().toISOString()
+    };
+
+    await saveCustomPlace(customPlace);
+    const idx = state.customPlaces.findIndex((c) => c.id === id);
+    if (idx >= 0) state.customPlaces[idx] = customPlace;
+    else state.customPlaces.push(customPlace);
+
+    rebuildPlacesIndex();
+    closeCustomPlaceModal();
+    refreshAllViews();
+    showToast('已儲存自訂地名條目');
+  });
+
+  document.getElementById('btn-delete-custom').addEventListener('click', async () => {
+    const id = document.getElementById('cp-id').value;
+    if (!id) return;
+    if (!window.confirm('確定刪除此自訂地名條目及其相關筆記與相片？')) return;
+    await deleteCustomPlace(id);
+    state.customPlaces = state.customPlaces.filter((c) => c.id !== id);
+    state.recordsMap.delete(id);
+    state.photosList = state.photosList.filter((p) => p.placeId !== id);
+    rebuildPlacesIndex();
+    closeCustomPlaceModal();
+    refreshAllViews();
+    showToast('已刪除自訂地名');
+  });
+
+  // Lightbox
+  document.getElementById('btn-close-lightbox').addEventListener('click', closePhotoLightbox);
+  document.getElementById('photo-lightbox').addEventListener('click', (e) => {
+    if (e.target.id === 'photo-lightbox') closePhotoLightbox();
+  });
+
+  // Settings & Backup
+  document.getElementById('select-theme-pref').addEventListener('change', async (e) => {
+    applyTheme(e.target.value);
+    await setSetting('theme', e.target.value);
+  });
+
+  document.getElementById('select-gps-radius').addEventListener('change', async (e) => {
+    state.gpsRadius = Number(e.target.value);
+    await setSetting('gpsRadius', state.gpsRadius);
+    showToast(`實地打卡範圍已設為 ${state.gpsRadius} 公尺`);
+  });
+
+  document.getElementById('btn-export-json').addEventListener('click', async () => {
+    const payload = await exportFullBackup();
+    const stamp = new Date().toISOString().slice(0, 10);
+    triggerDownload(
+      `HKLocName-backup-${stamp}.json`,
+      JSON.stringify(payload, null, 2),
+      'application/json'
+    );
+    document.getElementById('backup-status').textContent = `已匯出 JSON 備份包（${payload.records.length} 筆紀錄、${payload.photos.length} 張相片、${payload.customPlaces.length} 處自訂地名）。`;
+    showToast('已匯出完整 JSON 備份包');
+  });
+
+  document.getElementById('btn-export-md').addEventListener('click', () => {
+    const md = buildMarkdownExport(state.allPlaces, state.recordsMap, state.photosList);
+    const stamp = new Date().toISOString().slice(0, 10);
+    triggerDownload(`HKLocName-field-notes-${stamp}.md`, md, 'text/markdown;charset=utf-8');
+    document.getElementById('backup-status').textContent = `已匯出 Markdown 考據手記（HKLocName-field-notes-${stamp}.md）。`;
+    showToast('已匯出 Markdown 考據手記');
+  });
+
+  document.getElementById('input-import-json').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const summary = await importFullBackup(parsed);
+      state.recordsMap = await getAllRecords();
+      state.photosList = await getAllPhotos();
+      state.customPlaces = await getAllCustomPlaces();
+      rebuildPlacesIndex();
+      refreshAllViews();
+      document.getElementById('backup-status').textContent = `還原成功：匯入 ${summary.records} 筆紀錄、${summary.photos} 張相片及 ${summary.customPlaces} 處自訂地名。`;
+      showToast('備份還原完成');
+    } catch (err) {
+      document.getElementById('backup-status').textContent = `匯入失敗：${err.message}`;
+      showToast('備份檔案格式有誤');
+    } finally {
+      e.target.value = '';
+    }
+  });
+}
+
+async function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+    reg.addEventListener('updatefound', () => {
+      const worker = reg.installing;
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+          showToast('偵測到《港名誌》新版本，重新開啟即可套用更新');
+        }
+      });
+    });
+  } catch (err) {
+    console.warn('Service worker registration skipped:', err);
+  }
+}
+
+async function init() {
+  const versionBadge = document.getElementById('app-version-badge');
+  if (versionBadge) versionBadge.textContent = APP_VERSION;
+  document.getElementById('app-cache-ver').textContent = `${APP_VERSION}（${APP_CACHE_DISPLAY}）`;
+  populateCustomDistrictSelect();
+  bindEvents();
+
+  // Load saved preferences
+  const [savedTheme, savedLayer, savedRadius] = await Promise.all([
+    getSetting('theme', 'system'),
+    getSetting('mapLayer', 'archival'),
+    getSetting('gpsRadius', 350)
+  ]);
+
+  applyTheme(savedTheme);
+  state.mapLayer = savedLayer;
+  state.gpsRadius = Number(savedRadius) || 350;
+  document.getElementById('select-gps-radius').value = String(state.gpsRadius);
+  const layerRadio = document.querySelector(`input[name="map-layer"][value="${savedLayer}"]`);
+  if (layerRadio) layerRadio.checked = true;
+
+  // Initialize map
+  mapCtrl = new HKMapController(document.getElementById('map-canvas'), {
+    onSelectPlace: openPlaceDossier,
+    onPickCoord: (lat, lng) => {
+      document.getElementById('pick-banner').classList.add('hidden');
+      openCustomPlaceModal(null, { lat, lng });
+    }
+  });
+  mapCtrl.setLayer(savedLayer);
+
+  // Load curated verified historical dataset + local user records
+  try {
+    const resp = await fetch('./data/places.json');
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const dataset = await resp.json();
+    state.builtInPlaces = dataset.places || [];
+  } catch (err) {
+    setStatusMsg('載入地名資料庫失敗，請檢查檔案');
+    console.error(err);
+    return;
+  }
+
+  const [recordsMap, photosList, customPlaces] = await Promise.all([
+    getAllRecords(),
+    getAllPhotos(),
+    getAllCustomPlaces()
+  ]);
+
+  state.recordsMap = recordsMap;
+  state.photosList = photosList;
+  state.customPlaces = customPlaces;
+
+  rebuildPlacesIndex();
+  refreshAllViews();
+  setStatusMsg(`全港十八區 · 共 ${state.allPlaces.length} 處考據條目`);
+
+  registerServiceWorker();
+}
+
+window.addEventListener('DOMContentLoaded', init);

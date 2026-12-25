@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-HK" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F6F1E7" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="港名誌" />
+  <meta name="description" content="港名誌 HKLocName：香港十八區歷史地名考據地圖、異說辨析、權威文獻出處與個人田野手記。" />
+
+  <title>港名誌 HKLocName｜香港地名史志與田野手記</title>
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="./styles/tokens.css" />
+  <link rel="stylesheet" href="./styles/layout.css" />
+  <link rel="stylesheet" href="./styles/components.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Unified Non-Overlapping Top HUD -->
+    <header id="top-hud" class="top-hud" role="banner">
+      <div class="hud-brand-status">
+        <span class="seal-badge" aria-hidden="true">港</span>
+        <div class="hud-title-wrap">
+          <div class="hud-title-row">
+            <h1 class="hud-title">港名誌</h1>
+            <span id="app-version-badge" class="version-badge" aria-label="應用版本">v2</span>
+          </div>
+          <p id="status-msg" class="status-msg" role="status" aria-live="polite">載入香港地名史志資料庫…</p>
+        </div>
+      </div>
+
+      <div class="hud-actions" role="toolbar" aria-label="地圖與顯示工具">
+        <button id="btn-locate" class="icon-btn" type="button" title="定位至目前位置" aria-label="定位至目前位置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.5"></circle>
+            <path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"></path>
+          </svg>
+        </button>
+        <button id="btn-layer" class="icon-btn" type="button" title="切換底圖樣式" aria-label="切換底圖樣式" aria-expanded="false" aria-controls="layer-popover">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 12 12 17 22 12"></polyline>
+            <polyline points="2 17 12 22 22 17"></polyline>
+          </svg>
+        </button>
+        <button id="btn-legend" class="icon-btn" type="button" title="地圖圖例與篩選" aria-label="地圖圖例與篩選" aria-expanded="false" aria-controls="legend-popover">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="5" cy="7" r="2"></circle><line x1="10" y1="7" x2="21" y2="7"></line>
+            <circle cx="5" cy="12" r="2"></circle><line x1="10" y1="12" x2="21" y2="12"></line>
+            <circle cx="5" cy="17" r="2"></circle><line x1="10" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+        <button id="btn-theme" class="icon-btn" type="button" title="切換淺色／深色夜讀模式" aria-label="切換深色夜讀模式">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+        <button id="btn-fullscreen" class="icon-btn" type="button" title="純淨全屏地圖" aria-label="切換純淨全屏地圖" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Fullscreen Exit Pill (shown only in map-fullscreen mode) -->
+    <button id="btn-exit-fullscreen" class="exit-fullscreen-pill hidden" type="button" aria-label="退出全屏地圖">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="4 14 10 14 10 20"></polyline>
+        <polyline points="20 10 14 10 14 4"></polyline>
+        <line x1="14" y1="10" x2="21" y2="3"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+      </svg>
+      <span>退出全屏</span>
+    </button>
+
+    <!-- Compact Non-Colliding Popovers under HUD -->
+    <div id="layer-popover" class="hud-popover hidden" role="dialog" aria-label="選擇地圖底圖">
+      <div class="popover-header">
+        <span>地圖底圖樣式</span>
+        <button class="popover-close" type="button" data-close-popover aria-label="關閉">×</button>
+      </div>
+      <div class="layer-options" role="radiogroup" aria-label="底圖選擇">
+        <label class="layer-option">
+          <input type="radio" name="map-layer" value="archival" checked />
+          <div>
+            <strong>史志考據底圖</strong>
+            <small>地政總署官方底圖＋繁中地名（暖紙柔化）</small>
+          </div>
+        </label>
+        <label class="layer-option">
+          <input type="radio" name="map-layer" value="landsd" />
+          <div>
+            <strong>香港官方詳圖</strong>
+            <small>地政總署原色地形圖＋繁中地名標註</small>
+          </div>
+        </label>
+        <label class="layer-option">
+          <input type="radio" name="map-layer" value="imagery" />
+          <div>
+            <strong>官方航拍影像</strong>
+            <small>地政總署衛星航拍＋繁中地名標註</small>
+          </div>
+        </label>
+        <label class="layer-option">
+          <input type="radio" name="map-layer" value="osm" />
+          <div>
+            <strong>OpenStreetMap 後備</strong>
+            <small>免金鑰開放街圖標準底圖</small>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div id="legend-popover" class="hud-popover hidden" role="dialog" aria-label="地圖圖例與快速篩選">
+      <div class="popover-header">
+        <span>圖釘圖例與顯示</span>
+        <button class="popover-close" type="button" data-close-popover aria-label="關閉">×</button>
+      </div>
+      <ul class="legend-list">
+        <li><span class="legend-dot dot-unexplored"></span><span>未探索歷史地名（墨青空心）</span></li>
+        <li><span class="legend-dot dot-explored"></span><span>已探索／實地打卡（朱砂印記）</span></li>
+        <li><span class="legend-dot dot-custom"></span><span>個人自訂地名條目（琥珀印記）</span></li>
+        <li><span class="legend-dot dot-gps"></span><span>目前 GPS 位置</span></li>
+      </ul>
+      <div class="legend-actions">
+        <button id="btn-fit-hk" class="btn-secondary btn-sm" type="button">縮放至全港十八區</button>
+        <button id="btn-map-pick-mode" class="btn-primary btn-sm" type="button">＋ 在地圖選點新增地名</button>
+      </div>
+    </div>
+
+    <!-- Pick-on-Map Banner (only visible when placing a custom pin) -->
+    <div id="pick-banner" class="pick-banner hidden" role="status">
+      <span>請輕點地圖上嘅目標位置以設定新地名座標</span>
+      <button id="btn-cancel-pick" class="btn-ghost-light btn-sm" type="button">取消</button>
+    </div>
+
+    <!-- Main Viewports -->
+    <main id="main-content" class="main-content">
+      <!-- TAB 1: MAP EXPLORER -->
+      <section id="view-map" class="view-panel active" aria-label="地圖探索">
+        <div id="map-canvas" class="map-canvas" aria-label="香港歷史地名互動地圖"></div>
+
+        <!-- Draggable / Three-State Nearby Bottom Sheet -->
+        <aside id="nearby-sheet" class="nearby-sheet state-peek" aria-label="附近歷史地名">
+          <div id="sheet-handle-bar" class="sheet-handle-bar" role="button" tabindex="0" aria-label="展開或收合附近地名清單">
+            <div class="sheet-grabber" aria-hidden="true"></div>
+            <div class="sheet-summary-row">
+              <div class="sheet-summary-left">
+                <h2 id="nearby-heading" class="sheet-title">附近歷史地名</h2>
+                <span id="nearby-meta" class="sheet-meta">全港 54 處考據條目</span>
+              </div>
+              <div class="sheet-controls">
+                <button id="btn-nearby-toggle" class="chip-btn" type="button">展開</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-toolbar">
+            <div class="segmented-mini" role="tablist" aria-label="附近篩選">
+              <button class="seg-btn active" type="button" data-nearby-filter="all">全部</button>
+              <button class="seg-btn" type="button" data-nearby-filter="unexplored">未探索</button>
+              <button class="seg-btn" type="button" data-nearby-filter="explored">已收錄</button>
+            </div>
+            <button id="btn-quick-add-place" class="chip-btn chip-accent" type="button">＋ 選點新增</button>
+          </div>
+
+          <div id="nearby-list" class="nearby-list" role="list"></div>
+        </aside>
+      </section>
+
+      <!-- TAB 2: RESEARCH INDEX -->
+      <section id="view-index" class="view-panel scrollable-view" aria-label="考據索引">
+        <div class="view-container">
+          <div class="section-intro">
+            <h2>考據索引與全文檢索</h2>
+            <p>按歷史時期、地名成因、行政區域或全文關鍵字（涵蓋正文、異說、出處與個人筆記）系統檢索重溫。</p>
+          </div>
+
+          <div class="search-box-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="index-search" type="search" class="search-input" placeholder="搜尋地名、舊稱、粵拼、文獻出處或個人筆記…" autocomplete="off" />
+            <button id="btn-clear-search" class="clear-search-btn hidden" type="button" aria-label="清除搜尋">×</button>
+          </div>
+
+          <div class="filter-grid">
+            <label class="filter-field">
+              <span>歷史時期</span>
+              <select id="filter-era">
+                <option value="all">全部時期</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>地名成因</span>
+              <select id="filter-category">
+                <option value="all">全部成因</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>行政地區</span>
+              <select id="filter-district">
+                <option value="all">全港十八區</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>考據狀態</span>
+              <select id="filter-status">
+                <option value="all">全部條目</option>
+                <option value="explored">已探索／已收錄</option>
+                <option value="gps">實地 GPS 踏足</option>
+                <option value="annotated">有個人筆記／註解</option>
+                <option value="bookmarked">已收藏書籤</option>
+                <option value="custom">個人自訂條目</option>
+                <option value="unexplored">尚未探索</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="index-meta-bar">
+            <span id="index-result-count">顯示 0 筆結果</span>
+            <div class="index-sort-wrap">
+              <label for="index-sort">排序：</label>
+              <select id="index-sort">
+                <option value="district">按區域分組</option>
+                <option value="distance">按距離由近至遠</option>
+                <option value="era">按歷史時期</option>
+                <option value="recent">按最近記錄</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="index-results" class="index-results" role="list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: FIELD LOG & CUSTOM PLACES -->
+      <section id="view-field" class="view-panel scrollable-view" aria-label="田野手記">
+        <div class="view-container">
+          <div class="section-intro section-intro-row">
+            <div>
+              <h2>田野手記與自訂地名</h2>
+              <p>集中回顧實地踏足紀錄、現場相片、補充文獻註解，以及自訂新增嘅香港冷門地名。</p>
+            </div>
+            <button id="btn-open-custom-modal" class="btn-primary btn-sm" type="button">＋ 新增地名</button>
+          </div>
+
+          <div class="stats-strip" id="field-stats-strip">
+            <div class="stat-card">
+              <span class="stat-num" id="stat-explored">0</span>
+              <span class="stat-label">已收錄地名</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-num" id="stat-gps">0</span>
+              <span class="stat-label">實地 GPS 踏足</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-num" id="stat-notes">0</span>
+              <span class="stat-label">筆記與註解</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-num" id="stat-custom">0</span>
+              <span class="stat-label">自訂條目</span>
+            </div>
+          </div>
+
+          <div class="subtab-bar" role="tablist" aria-label="田野手記分類">
+            <button class="subtab-btn active" type="button" data-field-tab="timeline">田野紀錄</button>
+            <button class="subtab-btn" type="button" data-field-tab="photos">現場相片集</button>
+            <button class="subtab-btn" type="button" data-field-tab="custom">自訂地名</button>
+          </div>
+
+          <div id="field-content" class="field-content"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ARCHIVE BACKUP & SETTINGS -->
+      <section id="view-archive" class="view-panel scrollable-view" aria-label="檔案備份">
+        <div class="view-container">
+          <div class="section-intro">
+            <h2>檔案備份、匯出與偏好設定</h2>
+            <p>所有田野筆記、補充文獻、相片與自訂地名均存放於本機 IndexedDB，建議定期匯出備份以策萬全。</p>
+          </div>
+
+          <div class="archive-card">
+            <h3>資料備份與文稿匯出</h3>
+            <p class="card-desc">完整 JSON 備份包包含所有筆記、補充出處、打卡時間、自訂地名及壓縮相片；Markdown 手記則適合匯入 Obsidian 或 Apple Notes 閱讀保存。</p>
+            <div class="archive-btn-stack">
+              <button id="btn-export-json" class="btn-primary" type="button">匯出完整 JSON 備份包</button>
+              <button id="btn-export-md" class="btn-secondary" type="button">匯出 Markdown 考據手記 (.md)</button>
+              <label class="btn-secondary file-input-label">
+                <span>匯入 JSON 備份包還原</span>
+                <input id="input-import-json" type="file" accept="application/json,.json" hidden />
+              </label>
+            </div>
+            <p id="backup-status" class="helper-note" role="status"></p>
+          </div>
+
+          <div class="archive-card">
+            <h3>顯示與地圖偏好</h3>
+            <div class="setting-row">
+              <div>
+                <strong>閱讀主題</strong>
+                <small>支援宣紙淺色與深色夜讀模式</small>
+              </div>
+              <select id="select-theme-pref">
+                <option value="system">跟隨系統</option>
+                <option value="light">宣紙淺色</option>
+                <option value="dark">墨卷深色</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong>實地 GPS 踏足判定距離</strong>
+                <small>距離地名座標內即標記「實地 GPS 踏足」</small>
+              </div>
+              <select id="select-gps-radius">
+                <option value="200">200 公尺</option>
+                <option value="350" selected>350 公尺（推薦）</option>
+                <option value="500">500 公尺</option>
+                <option value="1000">1 公里</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="archive-card">
+            <h3>資料出處聲明與離線狀態</h3>
+            <ul class="about-list">
+              <li><strong>內置資料規模</strong>：全港十八區精選 54 處歷史地名、古街與古村，每條均附可查證文獻出處（《粵大記》、《新安縣志》、香港地方志中心、古物古蹟辦事處、香港記憶、政府檔案處等），具爭議說法均並列「異說辨析」。</li>
+              <li><strong>地圖版權</strong>：香港官方地圖及航拍底圖由香港特別行政區政府地政總署 CSDI 提供（<code>mapapi.hkmapservice.gov.hk</code>）；後備層由 OpenStreetMap 貢獻者提供。</li>
+              <li><strong>iPhone 主畫面安裝</strong>：於 Safari 點擊「分享」→「加入主畫面」即可以獨立全屏模式運作並離線查閱考據檔案。</li>
+              <li><strong>版本與快取</strong>：<span id="app-cache-ver">v2（hklocname-v2）</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav id="tab-bar" class="tab-bar" role="tablist" aria-label="主導覽列">
+      <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+          <line x1="8" y1="2" x2="8" y2="18"></line>
+          <line x1="16" y1="6" x2="16" y2="22"></line>
+        </svg>
+        <span>地圖探索</span>
+      </button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="index">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          <line x1="8" y1="7" x2="16" y2="7"></line>
+          <line x1="8" y1="11" x2="14" y2="11"></line>
+        </svg>
+        <span>考據索引</span>
+      </button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="field">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+        </svg>
+        <span>田野手記</span>
+      </button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="archive">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="21 8 21 21 3 21 3 8"></polyline>
+          <rect x="1" y="3" width="22" height="5"></rect>
+          <line x1="10" y1="12" x2="14" y2="12"></line>
+        </svg>
+        <span>檔案備份</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Deep Research Mode Dossier Drawer -->
+  <div id="dossier-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dossier-title">
+    <div class="dossier-sheet">
+      <div class="dossier-topbar">
+        <button id="btn-close-dossier" class="btn-icon-text" type="button" aria-label="關閉考據檔案">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>返回</span>
+        </button>
+        <div class="dossier-topbar-actions">
+          <button id="btn-dossier-locate" class="chip-btn" type="button">地圖定位</button>
+          <button id="btn-dossier-bookmark" class="icon-btn-sm" type="button" title="收藏書籤" aria-label="收藏書籤" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="dossier-body" class="dossier-body"></div>
+    </div>
+  </div>
+
+  <!-- Custom Place Creation / Edit Modal -->
+  <div id="custom-place-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="custom-modal-title">
+    <div class="dialog-sheet">
+      <div class="dossier-topbar">
+        <h2 id="custom-modal-title" class="dialog-title">新增自訂香港地名</h2>
+        <button id="btn-close-custom-modal" class="popover-close" type="button" aria-label="關閉">×</button>
+      </div>
+      <form id="custom-place-form" class="dialog-form">
+        <input type="hidden" id="cp-id" />
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>中文地名 *</span>
+            <input id="cp-name-zh" type="text" required placeholder="例如：蘇杭街" />
+          </label>
+          <label class="form-field">
+            <span>英文名稱</span>
+            <input id="cp-name-en" type="text" placeholder="例如：Jervois Street" />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>舊稱／別稱（逗號分隔）</span>
+            <input id="cp-alt-names" type="text" placeholder="例如：乍畏街" />
+          </label>
+          <label class="form-field">
+            <span>粵拼讀音</span>
+            <input id="cp-jyutping" type="text" placeholder="例如：sou1 hong4 gaai1" />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>行政地區 *</span>
+            <select id="cp-district" required></select>
+          </label>
+          <label class="form-field">
+            <span>歷史時期 *</span>
+            <select id="cp-era" required>
+              <option value="明清以前">明清以前</option>
+              <option value="清代">清代</option>
+              <option value="開埠初期（1841–1900）">開埠初期（1841–1900）</option>
+              <option value="二十世紀前中期">二十世紀前中期</option>
+              <option value="戰後至今">戰後至今</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>緯度 (Latitude) *</span>
+            <input id="cp-lat" type="number" step="0.00001" required placeholder="22.2855" />
+          </label>
+          <label class="form-field">
+            <span>經度 (Longitude) *</span>
+            <input id="cp-lng" type="number" step="0.00001" required placeholder="114.1506" />
+          </label>
+        </div>
+        <div class="coord-helper-row">
+          <button id="btn-cp-use-gps" class="btn-secondary btn-sm" type="button">使用目前 GPS</button>
+          <button id="btn-cp-pick-map" class="btn-secondary btn-sm" type="button">喺地圖上點選</button>
+        </div>
+        <label class="form-field">
+          <span>命名成因（逗號分隔）</span>
+          <input id="cp-categories" type="text" placeholder="例如：商貿行業, 歷史人物與官員" />
+        </label>
+        <label class="form-field">
+          <span>考據提要 *</span>
+          <input id="cp-summary" type="text" required placeholder="一句概括地名由來" />
+        </label>
+        <label class="form-field">
+          <span>地名故事與田野考證正文 *</span>
+          <textarea id="cp-story" rows="4" required placeholder="記錄歷史文獻、牌匾碑記或街坊口述由來…"></textarea>
+        </label>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>資料出處／來源類型 *</span>
+            <input id="cp-source-title" type="text" required placeholder="例如：個人田野碑記見聞 / 《香港街道命名考源》" />
+          </label>
+          <label class="form-field">
+            <span>來源機構／作者</span>
+            <input id="cp-source-publisher" type="text" placeholder="例如：田野考察 / 梁濤" />
+          </label>
+        </div>
+        <label class="form-field">
+          <span>參考連結（選填）</span>
+          <input id="cp-source-url" type="url" placeholder="https://..." />
+        </label>
+        <div class="dialog-footer">
+          <button id="btn-delete-custom" class="btn-danger hidden" type="button">刪除條目</button>
+          <button class="btn-primary" type="submit">儲存自訂地名</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox -->
+  <div id="photo-lightbox" class="lightbox-overlay hidden" role="dialog" aria-modal="true" aria-label="檢視現場相片">
+    <button id="btn-close-lightbox" class="lightbox-close" type="button" aria-label="關閉相片">×</button>
+    <figure class="lightbox-figure">
+      <img id="lightbox-img" alt="現場田野相片" />
+      <figcaption id="lightbox-caption"></figcaption>
+    </figure>
+  </div>
+
+  <!-- Toast Notification (Single non-overlapping bottom toast above tab bar) -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

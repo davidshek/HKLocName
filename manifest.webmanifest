@@ -1,0 +1,26 @@
+{
+  "name": "港名誌 HKLocName — 香港地名史志與田野手記",
+  "short_name": "港名誌",
+  "description": "香港十八區歷史地名考據地圖、異說辨析、權威出處與個人田野手記。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F6F1E7",
+  "theme_color": "#F6F1E7",
+  "lang": "zh-HK",
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
