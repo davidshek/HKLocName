@@ -1,5 +1,5 @@
 /* ==========================================================================
-   geo-utils.js — Haversine distance, formatting & Hong Kong 18-district meta
+   geo-utils.js — Haversine distance, HK 18 districts & LandsD Official Taxonomy
    ========================================================================== */
 
 export const HK_DISTRICTS = [
@@ -30,8 +30,70 @@ export const ERA_ORDER = [
   '清代',
   '開埠初期（1841–1900）',
   '二十世紀前中期',
-  '戰後至今'
+  '戰後至今',
+  '地政總署總錄（待考據）'
 ];
+
+// Verified official HK Lands Department PLACE_CLASS taxonomy (CSDI landsd_rcd_1648571595120_89752)
+export const LANDSD_CLASSES = {
+  Settlement: { zh: '居住地', en: 'Settlement', color: '#235B59' },
+  Topographic: { zh: '地形', en: 'Topographic', color: '#8F5B2A' },
+  Hydrographic: { zh: '水文', en: 'Hydrographic', color: '#256795' }
+};
+
+// Verified official HK Lands Department PLACE_TYPE taxonomy (all 19 types)
+export const LANDSD_TYPES = {
+  Village: { zh: '鄉村', en: 'Village', placeClass: 'Settlement' },
+  Area: { zh: '區域', en: 'Area', placeClass: 'Settlement' },
+  Town: { zh: '市鎮', en: 'Town', placeClass: 'Settlement' },
+  Hill: { zh: '山峰／山丘', en: 'Hill', placeClass: 'Topographic' },
+  Cape: { zh: '海角／咀', en: 'Cape', placeClass: 'Topographic' },
+  Island: { zh: '島嶼', en: 'Island', placeClass: 'Topographic' },
+  Reef: { zh: '暗礁', en: 'Reef', placeClass: 'Topographic' },
+  Pass: { zh: '山坳', en: 'Pass', placeClass: 'Topographic' },
+  Rock: { zh: '岩石', en: 'Rock', placeClass: 'Topographic' },
+  Valley: { zh: '山谷', en: 'Valley', placeClass: 'Topographic' },
+  Cave: { zh: '洞穴', en: 'Cave', placeClass: 'Topographic' },
+  Peninsula: { zh: '半島', en: 'Peninsula', placeClass: 'Topographic' },
+  Islands: { zh: '群島', en: 'Islands', placeClass: 'Topographic' },
+  Bay: { zh: '海灣', en: 'Bay', placeClass: 'Hydrographic' },
+  River: { zh: '河流', en: 'River', placeClass: 'Hydrographic' },
+  Strait: { zh: '海峽', en: 'Strait', placeClass: 'Hydrographic' },
+  Stream: { zh: '溪澗', en: 'Stream', placeClass: 'Hydrographic' },
+  Harbour: { zh: '海港', en: 'Harbour', placeClass: 'Hydrographic' },
+  Channel: { zh: '水道', en: 'Channel', placeClass: 'Hydrographic' }
+};
+
+export function labelForGeoClass(code) {
+  if (!code) return '';
+  const entry = LANDSD_CLASSES[code];
+  return entry ? entry.zh : code;
+}
+
+export function labelForGeoType(code) {
+  if (!code) return '';
+  const entry = LANDSD_TYPES[code];
+  return entry ? entry.zh : code;
+}
+
+/**
+ * Core "有內容先顯示" visibility rule:
+ * Empty official LandsD gazetteer entries remain hidden by default until they
+ * have curated history, custom user authorship, or user-added field content.
+ */
+export function hasPlaceContent(place, record, photoPlaceIds) {
+  if (!place) return false;
+  if (place.tier === 'curated' || place.isCustom) return true;
+  if (photoPlaceIds && photoPlaceIds.has(place.id)) return true;
+  if (!record) return false;
+  return Boolean(
+    record.explored ||
+    record.gpsVerified ||
+    record.bookmarked ||
+    (record.notes && record.notes.length > 0) ||
+    (record.annotations && record.annotations.length > 0)
+  );
+}
 
 export function regionForDistrict(district) {
   const found = HK_DISTRICTS.find((d) => d.district === district);

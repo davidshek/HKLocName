@@ -8,6 +8,14 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_FILE = ROOT_DIR / "data" / "places.json"
+GAZETTEER_FILE = ROOT_DIR / "data" / "landsd_gazetteer.json"
+
+VALID_GEO_CLASSES = {"Settlement", "Topographic", "Hydrographic"}
+VALID_GEO_TYPES = {
+    "Village", "Area", "Town",
+    "Hill", "Cape", "Island", "Reef", "Pass", "Rock", "Valley", "Cave", "Peninsula", "Islands",
+    "Bay", "River", "Strait", "Stream", "Harbour", "Channel",
+}
 
 EXPECTED_DISTRICTS = {
     "中西區", "灣仔區", "東區", "南區",
@@ -94,13 +102,70 @@ def main() -> int:
             if rid not in ids:
                 errors.append(f"{pid}: unknown related_id '{rid}'")
 
+    # Validate official LandsD gazetteer dataset
+    seen_gids = set()
+    if not GAZETTEER_FILE.exists():
+        errors.append(f"Missing official gazetteer dataset {GAZETTEER_FILE}")
+    else:
+        gaz = json.loads(GAZETTEER_FILE.read_text(encoding="utf-8"))
+        src = gaz.get("source", {})
+        if "e0701826-5756-423e-8a48-a5f0c5b2e5e7" not in src.get("data_gov_url", ""):
+            errors.append("landsd_gazetteer.json missing verified data.gov.hk resource URL")
+        if "landsd_rcd_1648571595120_89752" not in src.get("csdi_url", ""):
+            errors.append("landsd_gazetteer.json missing verified CSDI dataset URL")
+
+        curated_links = gaz.get("curated_links", {})
+        entries = gaz.get("entries", [])
+
+        for cid, link in curated_links.items():
+            if cid not in ids:
+                errors.append(f"curated_links references unknown curated id: {cid}")
+            gid = str(link.get("geo_name_id", ""))
+            if not gid or gid in seen_gids:
+                errors.append(f"Duplicate or missing geo_name_id in curated_links: {gid}")
+            seen_gids.add(gid)
+            if link.get("place_class") not in VALID_GEO_CLASSES:
+                errors.append(f"Invalid place_class in curated_links[{cid}]: {link.get('place_class')}")
+            if link.get("place_type") not in VALID_GEO_TYPES:
+                errors.append(f"Invalid place_type in curated_links[{cid}]: {link.get('place_type')}")
+
+        for idx, row in enumerate(entries):
+            if not isinstance(row, list) or len(row) != 9:
+                errors.append(f"gazetteer entry[{idx}] malformed tuple")
+                continue
+            gid, name_zh, name_en, aliases, district, pclass, ptype, lat, lng = row
+            if not gid or gid in seen_gids:
+                errors.append(f"Duplicate or empty geo_name_id in entries: {gid}")
+            seen_gids.add(gid)
+            if not name_zh:
+                errors.append(f"gazetteer GEO_NAME_ID={gid} missing Chinese/fallback name")
+            if district not in EXPECTED_DISTRICTS:
+                errors.append(f"gazetteer GEO_NAME_ID={gid} invalid district '{district}'")
+            if pclass not in VALID_GEO_CLASSES:
+                errors.append(f"gazetteer GEO_NAME_ID={gid} invalid place_class '{pclass}'")
+            if ptype not in VALID_GEO_TYPES:
+                errors.append(f"gazetteer GEO_NAME_ID={gid} invalid place_type '{ptype}'")
+            if not (isinstance(lat, (int, float)) and 22.15 <= lat <= 22.58):
+                errors.append(f"gazetteer GEO_NAME_ID={gid} lat {lat} out of HK bounds")
+            if not (isinstance(lng, (int, float)) and 113.83 <= lng <= 114.45):
+                errors.append(f"gazetteer GEO_NAME_ID={gid} lng {lng} out of HK bounds")
+
+        total_expected = gaz.get("total_official_geo_names", 0)
+        if len(seen_gids) != total_expected or total_expected < 2700:
+            errors.append(
+                f"Expected >= 2700 unique official GEO_NAME_IDs matching total_official_geo_names ({total_expected}), got {len(seen_gids)}"
+            )
+
     if errors:
         print(f"DATA VALIDATION FAILED ({len(errors)} issues):")
         for e in errors:
             print(f"  - {e}")
         return 1
 
-    print(f"PASS: data/places.json validated ({len(places)} places across {len(district_counts)} districts, all citations & coordinates valid).")
+    print(
+        f"PASS: data/places.json ({len(places)} curated across 18 districts) + "
+        f"data/landsd_gazetteer.json ({len(seen_gids)} official LandsD geographic names) all validated."
+    )
     return 0
 
 

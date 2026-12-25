@@ -1,26 +1,51 @@
 /* ==========================================================================
-   index-view.js — Research Index: Multi-dimensional Filter & Full-Text Search
+   index-view.js — Research Index: Official LandsD Classification + Pagination
    ========================================================================== */
 
 import {
   ERA_ORDER,
   HK_DISTRICTS,
+  LANDSD_CLASSES,
+  LANDSD_TYPES,
   escapeHtml,
   formatDistance,
-  haversineMeters
+  hasPlaceContent,
+  haversineMeters,
+  labelForGeoClass,
+  labelForGeoType
 } from './geo-utils.js';
 
+const PAGE_SIZE = 60;
+let currentLimit = PAGE_SIZE;
+
+export function resetIndexPagination() {
+  currentLimit = PAGE_SIZE;
+}
+
 export function populateIndexFilters(allPlaces) {
+  const geoClassSel = document.getElementById('filter-geo-class');
   const eraSel = document.getElementById('filter-era');
-  const catSel = document.getElementById('filter-category');
   const distSel = document.getElementById('filter-district');
 
+  const classCounts = { Settlement: 0, Topographic: 0, Hydrographic: 0 };
   const eras = new Set();
-  const cats = new Set();
   for (const p of allPlaces) {
-    if (p.era) eras.add(p.era);
-    for (const c of p.categories || []) cats.add(c);
+    if (p.place_class && classCounts[p.place_class] !== undefined) {
+      classCounts[p.place_class] += 1;
+    }
+    if (p.era && p.tier !== 'gazetteer') eras.add(p.era);
   }
+
+  const keepClass = geoClassSel.value || 'all';
+  geoClassSel.innerHTML = `<option value="all">全部地理大類</option>${Object.entries(LANDSD_CLASSES)
+    .map(
+      ([code, meta]) =>
+        `<option value="${code}">${escapeHtml(meta.zh)} ${escapeHtml(meta.en)} (${classCounts[code] || 0})</option>`
+    )
+    .join('')}`;
+  geoClassSel.value = keepClass;
+
+  populateGeoTypeOptions(allPlaces, geoClassSel.value);
 
   const orderedEras = Array.from(eras).sort((a, b) => {
     const ia = ERA_ORDER.indexOf(a);
@@ -34,18 +59,38 @@ export function populateIndexFilters(allPlaces) {
     .join('')}`;
   eraSel.value = eras.has(keepEra) ? keepEra : 'all';
 
-  const keepCat = catSel.value || 'all';
-  catSel.innerHTML = `<option value="all">全部成因</option>${Array.from(cats)
-    .sort((a, b) => a.localeCompare(b, 'zh-HK'))
-    .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
-    .join('')}`;
-  catSel.value = cats.has(keepCat) ? keepCat : 'all';
-
   const keepDist = distSel.value || 'all';
   distSel.innerHTML = `<option value="all">全港十八區</option>${HK_DISTRICTS.map(
     (d) => `<option value="${escapeHtml(d.district)}">${escapeHtml(d.region)} · ${escapeHtml(d.district)}</option>`
   ).join('')}`;
   distSel.value = keepDist;
+}
+
+export function populateGeoTypeOptions(allPlaces, selectedClass) {
+  const geoTypeSel = document.getElementById('filter-geo-type');
+  const typeCounts = new Map();
+
+  for (const p of allPlaces) {
+    if (!p.place_type) continue;
+    if (selectedClass !== 'all' && p.place_class !== selectedClass) continue;
+    typeCounts.set(p.place_type, (typeCounts.get(p.place_type) || 0) + 1);
+  }
+
+  const keepType = geoTypeSel.value || 'all';
+  const sortedTypes = Object.entries(LANDSD_TYPES)
+    .filter(([code, meta]) => {
+      if (selectedClass !== 'all' && meta.placeClass !== selectedClass) return false;
+      return (typeCounts.get(code) || 0) > 0;
+    })
+    .sort((a, b) => (typeCounts.get(b[0]) || 0) - (typeCounts.get(a[0]) || 0));
+
+  geoTypeSel.innerHTML = `<option value="all">全部地理細類</option>${sortedTypes
+    .map(
+      ([code, meta]) =>
+        `<option value="${code}">${escapeHtml(meta.zh)} ${escapeHtml(meta.en)} (${typeCounts.get(code)})</option>`
+    )
+    .join('')}`;
+  geoTypeSel.value = sortedTypes.some(([code]) => code === keepType) ? keepType : 'all';
 }
 
 function matchFullText(place, record, query) {
@@ -67,8 +112,10 @@ function matchFullText(place, record, query) {
   const fields = [
     ['地名', place.name_zh],
     ['英文名', place.name_en],
-    ['舊稱', (place.alt_names || []).join('、')],
+    ['別名', (place.alt_names || []).join('、')],
+    ['GEO_ID', place.geo_name_id],
     ['粵拼', place.jyutping],
+    ['分類', `${labelForGeoClass(place.place_class)} ${labelForGeoType(place.place_type)} ${place.place_type || ''}`],
     ['地區', `${place.region} ${place.district}`],
     ['提要', place.summary],
     ['史志考述', place.origin_story],
@@ -92,11 +139,20 @@ function matchFullText(place, record, query) {
   return { matched: false, hitField: '' };
 }
 
-export function renderIndexView({ allPlaces, recordsMap, userCoords, onOpenPlace, onLocatePlace }) {
+export function renderIndexView({
+  allPlaces,
+  recordsMap,
+  photoPlaceIds,
+  userCoords,
+  onOpenPlace,
+  onLocatePlace
+}) {
   const query = document.getElementById('index-search').value.trim();
-  const era = document.getElementById('filter-era').value;
-  const category = document.getElementById('filter-category').value;
+  const tier = document.getElementById('filter-tier').value;
+  const geoClass = document.getElementById('filter-geo-class').value;
+  const geoType = document.getElementById('filter-geo-type').value;
   const district = document.getElementById('filter-district').value;
+  const era = document.getElementById('filter-era').value;
   const status = document.getElementById('filter-status').value;
   const sort = document.getElementById('index-sort').value;
 
@@ -106,11 +162,17 @@ export function renderIndexView({ allPlaces, recordsMap, userCoords, onOpenPlace
   const districtOrder = new Map(HK_DISTRICTS.map((d, i) => [d.district, i]));
 
   const filtered = [];
+  let hiddenGazetteerHits = 0;
+
   for (const place of allPlaces) {
     const rec = recordsMap.get(place.id);
-    if (era !== 'all' && place.era !== era) continue;
-    if (category !== 'all' && !(place.categories || []).includes(category)) continue;
+    const hasContent = hasPlaceContent(place, rec, photoPlaceIds);
+
+    // Check attribute filters first
+    if (geoClass !== 'all' && place.place_class !== geoClass) continue;
+    if (geoType !== 'all' && place.place_type !== geoType) continue;
     if (district !== 'all' && place.district !== district) continue;
+    if (era !== 'all' && place.era !== era) continue;
 
     if (status === 'explored' && !rec?.explored) continue;
     if (status === 'gps' && !rec?.gpsVerified) continue;
@@ -122,11 +184,25 @@ export function renderIndexView({ allPlaces, recordsMap, userCoords, onOpenPlace
     const match = matchFullText(place, rec, query);
     if (!match.matched) continue;
 
+    // Tier filter
+    let tierPass = true;
+    if (tier === 'content') tierPass = hasContent;
+    else if (tier === 'curated') tierPass = place.tier === 'curated';
+    else if (tier === 'gazetteer') tierPass = Boolean(place.geo_name_id);
+    else if (tier === 'custom') tierPass = Boolean(place.isCustom);
+
+    if (!tierPass) {
+      if (tier === 'content' && query && place.tier === 'gazetteer') {
+        hiddenGazetteerHits += 1;
+      }
+      continue;
+    }
+
     const distMeters = userCoords
       ? haversineMeters(userCoords.lat, userCoords.lng, place.lat, place.lng)
       : null;
 
-    filtered.push({ place, rec, hitField: match.hitField, distMeters });
+    filtered.push({ place, rec, hasContent, hitField: match.hitField, distMeters });
   }
 
   filtered.sort((a, b) => {
@@ -146,23 +222,53 @@ export function renderIndexView({ allPlaces, recordsMap, userCoords, onOpenPlace
       const tb = b.rec?.updatedAt || '';
       return tb.localeCompare(ta);
     }
+    // Default: curated/content first within district
     const da = districtOrder.get(a.place.district) ?? 99;
     const db = districtOrder.get(b.place.district) ?? 99;
     if (da !== db) return da - db;
+    if (a.hasContent !== b.hasContent) return a.hasContent ? -1 : 1;
     return a.place.name_zh.localeCompare(b.place.name_zh, 'zh-HK');
   });
 
   document.getElementById('index-result-count').textContent = `符合條件共 ${filtered.length} 處地名`;
 
   const container = document.getElementById('index-results');
+
+  const bridgeBanner =
+    hiddenGazetteerHits > 0
+      ? `
+        <div class="gazetteer-bridge-banner">
+          <span>於預設隱藏嘅地政總署官方總錄另有 <strong>${hiddenGazetteerHits}</strong> 處相符結果</span>
+          <button id="btn-expand-gazetteer-hits" class="btn-primary btn-sm" type="button">展開全部結果</button>
+        </div>
+      `
+      : '';
+
   if (filtered.length === 0) {
-    container.innerHTML = `<div class="empty-state">未搵到符合條件嘅歷史地名，試下放寬篩選或更改關鍵字。</div>`;
+    container.innerHTML =
+      bridgeBanner +
+      `<div class="empty-state">未搵到符合條件嘅地名，可切換「收錄層級」為「地政總署官方總錄」或放寬篩選條件。</div>`;
+    bindBridgeBanner(container, {
+      allPlaces,
+      recordsMap,
+      photoPlaceIds,
+      userCoords,
+      onOpenPlace,
+      onLocatePlace
+    });
     return;
   }
 
-  container.innerHTML = filtered
+  const visibleSlice = filtered.slice(0, currentLimit);
+  const remainingCount = filtered.length - visibleSlice.length;
+
+  const cardsHtml = visibleSlice
     .map(({ place, rec, hitField, distMeters }) => {
       const noteCount = (rec?.notes?.length || 0) + (rec?.annotations?.length || 0);
+      const geoPill = place.place_class
+        ? `<span class="tag-pill tag-geo-${escapeHtml(place.place_class.toLowerCase())}">${escapeHtml(labelForGeoClass(place.place_class))} · ${escapeHtml(labelForGeoType(place.place_type))}</span>`
+        : '';
+
       return `
         <article class="place-row-card" role="listitem" data-open-id="${escapeHtml(place.id)}">
           <div class="place-row-main">
@@ -172,8 +278,8 @@ export function renderIndexView({ allPlaces, recordsMap, userCoords, onOpenPlace
             </div>
             <p class="place-row-summary">${escapeHtml(place.summary)}</p>
             <div class="place-row-tags">
-              <span class="tag-pill tag-era">${escapeHtml(place.era)}</span>
-              ${(place.categories || []).slice(0, 2).map((c) => `<span class="tag-pill">${escapeHtml(c)}</span>`).join('')}
+              ${geoPill}
+              ${place.tier === 'curated' ? `<span class="tag-pill tag-era">${escapeHtml(place.era)}</span>` : ''}
               ${place.isCustom ? `<span class="tag-pill tag-custom">自訂</span>` : ''}
               ${rec?.gpsVerified ? `<span class="tag-pill tag-explored">GPS 踏足</span>` : rec?.explored ? `<span class="tag-pill tag-explored">已收錄</span>` : ''}
               ${noteCount > 0 ? `<span class="tag-pill">筆記/註解 ${noteCount}</span>` : ''}
@@ -190,6 +296,34 @@ export function renderIndexView({ allPlaces, recordsMap, userCoords, onOpenPlace
     })
     .join('');
 
+  const loadMoreHtml =
+    remainingCount > 0
+      ? `<div class="load-more-wrap"><button id="btn-index-load-more" class="btn-secondary" type="button">載入更多（尚餘 ${remainingCount} 處）</button></div>`
+      : '';
+
+  container.innerHTML = bridgeBanner + cardsHtml + loadMoreHtml;
+
+  bindBridgeBanner(container, {
+    allPlaces,
+    recordsMap,
+    photoPlaceIds,
+    userCoords,
+    onOpenPlace,
+    onLocatePlace
+  });
+
+  container.querySelector('#btn-index-load-more')?.addEventListener('click', () => {
+    currentLimit += PAGE_SIZE;
+    renderIndexView({
+      allPlaces,
+      recordsMap,
+      photoPlaceIds,
+      userCoords,
+      onOpenPlace,
+      onLocatePlace
+    });
+  });
+
   container.querySelectorAll('[data-open-id]').forEach((card) => {
     card.addEventListener('click', (e) => {
       if (e.target.closest('[data-locate-id]')) return;
@@ -202,5 +336,13 @@ export function renderIndexView({ allPlaces, recordsMap, userCoords, onOpenPlace
       e.stopPropagation();
       onLocatePlace(btn.dataset.locateId);
     });
+  });
+}
+
+function bindBridgeBanner(container, params) {
+  container.querySelector('#btn-expand-gazetteer-hits')?.addEventListener('click', () => {
+    document.getElementById('filter-tier').value = 'all';
+    resetIndexPagination();
+    renderIndexView(params);
   });
 }

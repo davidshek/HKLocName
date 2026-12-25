@@ -1,8 +1,8 @@
 /* ==========================================================================
-   map.js — Leaflet controller, Official HK LandsD CSDI tiles, GPS & Pins
+   map.js — Leaflet controller, Official HK LandsD tiles, Content Pins & Canvas Layer
    ========================================================================== */
 
-import { escapeHtml } from './geo-utils.js';
+import { LANDSD_CLASSES, escapeHtml, hasPlaceContent, labelForGeoType } from './geo-utils.js';
 
 const HK_CENTER = [22.3193, 114.1694];
 const HK_BOUNDS = [
@@ -28,6 +28,14 @@ export class HKMapController {
     this.userAccuracyCircle = null;
     this.pickMode = false;
 
+    // On-demand Canvas layer for empty LandsD official gazetteer entries (OFF by default)
+    this.canvasRenderer = window.L.canvas({ padding: 0.4 });
+    this.gazetteerLayer = window.L.layerGroup();
+    this.emptyGazetteerPlaces = [];
+    this.showEmptyGazetteer = false;
+    this.enabledGeoClasses = new Set(['Settlement', 'Topographic', 'Hydrographic']);
+    this.focusPlaceMarker = null;
+
     this.map = window.L.map(containerEl, {
       center: HK_CENTER,
       zoom: 12,
@@ -42,12 +50,19 @@ export class HKMapController {
     });
 
     this.setLayer('archival');
+    this.gazetteerLayer.addTo(this.map);
 
     this.map.on('click', (evt) => {
       if (this.pickMode && this.onPickCoord) {
         const { lat, lng } = evt.latlng;
         this.setPickMode(false);
         this.onPickCoord(Number(lat.toFixed(5)), Number(lng.toFixed(5)));
+      }
+    });
+
+    this.map.on('moveend zoomend', () => {
+      if (this.showEmptyGazetteer) {
+        this.renderViewportGazetteer();
       }
     });
   }
@@ -95,20 +110,36 @@ export class HKMapController {
     this.baseGroup = L.layerGroup([baseTile, labelTile]).addTo(this.map);
   }
 
-  renderPins(places, recordsMap) {
+  renderPins(allPlaces, recordsMap, photoPlaceIds) {
     const L = window.L;
     for (const marker of this.markers.values()) {
       this.map.removeLayer(marker);
     }
     this.markers.clear();
 
-    for (const place of places) {
+    const contentPlaces = [];
+    const emptyGazetteer = [];
+
+    for (const place of allPlaces) {
+      const rec = recordsMap.get(place.id);
+      if (hasPlaceContent(place, rec, photoPlaceIds)) {
+        contentPlaces.push(place);
+      } else if (place.tier === 'gazetteer') {
+        emptyGazetteer.push(place);
+      }
+    }
+
+    this.emptyGazetteerPlaces = emptyGazetteer;
+
+    for (const place of contentPlaces) {
       const rec = recordsMap.get(place.id);
       const stateClass = place.isCustom
         ? 'custom'
         : rec?.explored
           ? 'explored'
-          : 'unexplored';
+          : place.tier === 'gazetteer'
+            ? 'gazetteer-active'
+            : 'unexplored';
 
       const shortName = place.name_zh.replace(/（.*）/, '');
       const icon = L.divIcon({
@@ -135,6 +166,58 @@ export class HKMapController {
       });
 
       this.markers.set(place.id, marker);
+    }
+
+    this.renderViewportGazetteer();
+  }
+
+  setGazetteerOptions({ showEmpty, enabledClasses }) {
+    if (typeof showEmpty === 'boolean') {
+      this.showEmptyGazetteer = showEmpty;
+    }
+    if (enabledClasses) {
+      this.enabledGeoClasses = new Set(enabledClasses);
+    }
+    this.renderViewportGazetteer();
+  }
+
+  renderViewportGazetteer() {
+    this.gazetteerLayer.clearLayers();
+    if (!this.showEmptyGazetteer || this.emptyGazetteerPlaces.length === 0) {
+      return;
+    }
+
+    const L = window.L;
+    const bounds = this.map.getBounds().pad(0.15);
+    const zoom = this.map.getZoom();
+    const radius = zoom >= 15 ? 6 : zoom >= 13 ? 5 : 3.5;
+
+    for (const place of this.emptyGazetteerPlaces) {
+      if (!this.enabledGeoClasses.has(place.place_class)) continue;
+      if (!bounds.contains([place.lat, place.lng])) continue;
+
+      const meta = LANDSD_CLASSES[place.place_class] || { color: '#535A55' };
+      const dot = L.circleMarker([place.lat, place.lng], {
+        renderer: this.canvasRenderer,
+        radius,
+        color: '#FDFBF6',
+        weight: 1.2,
+        fillColor: meta.color,
+        fillOpacity: 0.78
+      });
+
+      const typeZh = labelForGeoType(place.place_type);
+      dot.bindTooltip(`${place.name_zh}（${typeZh}）`, {
+        direction: 'top',
+        offset: [0, -4]
+      });
+
+      dot.on('click', () => {
+        if (this.pickMode) return;
+        this.onSelectPlace(place.id);
+      });
+
+      dot.addTo(this.gazetteerLayer);
     }
   }
 
@@ -168,6 +251,31 @@ export class HKMapController {
   }
 
   flyToPlace(place, zoom = 15) {
+    // If locating an empty gazetteer place while empty layer is OFF, place a clean temporary highlight pin
+    if (this.focusPlaceMarker) {
+      this.map.removeLayer(this.focusPlaceMarker);
+      this.focusPlaceMarker = null;
+    }
+    if (!this.markers.has(place.id)) {
+      const L = window.L;
+      const shortName = place.name_zh.replace(/（.*）/, '');
+      const icon = L.divIcon({
+        className: 'hk-pin-wrapper',
+        html: `
+          <div class="hk-pin gazetteer-focus">
+            <div class="hk-pin-dot"></div>
+            <span class="hk-pin-label">${escapeHtml(shortName)}</span>
+          </div>
+        `,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+      this.focusPlaceMarker = L.marker([place.lat, place.lng], {
+        icon,
+        title: place.name_zh
+      }).addTo(this.map);
+      this.focusPlaceMarker.on('click', () => this.onSelectPlace(place.id));
+    }
     this.map.flyTo([place.lat, place.lng], zoom, { duration: 0.65 });
   }
 
@@ -181,7 +289,6 @@ export class HKMapController {
   }
 
   invalidate() {
-    // Micro-tick invalidate ensures Leaflet recalculates tap targets cleanly after iOS fullscreen/view transitions
     this.map.invalidateSize({ animate: false });
     window.setTimeout(() => {
       this.map.invalidateSize({ animate: false });

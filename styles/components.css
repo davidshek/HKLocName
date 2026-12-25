@@ -993,3 +993,136 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface);
 }
+
+/* --- v3: Official LandsD Gazetteer Layer Controls, Badges & Pagination --- */
+.gazetteer-layer-box {
+  margin: 8px 0 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-rule);
+  background: var(--bg-paper);
+}
+
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.toggle-row input {
+  margin-top: 2px;
+  accent-color: var(--accent-teal);
+}
+
+.toggle-row strong {
+  display: block;
+  font-size: 12.5px;
+}
+
+.toggle-row small {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.geo-class-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border-rule);
+  font-size: 12px;
+}
+
+.geo-class-checks.disabled-group {
+  opacity: 0.48;
+}
+
+.geo-class-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.dot-geo-settlement {
+  background: #235B59;
+}
+
+.dot-geo-topographic {
+  background: #8F5B2A;
+}
+
+.dot-geo-hydrographic {
+  background: #256795;
+}
+
+.hk-pin.gazetteer-active .hk-pin-dot {
+  background: #256795;
+}
+
+.hk-pin.gazetteer-focus .hk-pin-dot {
+  background: #8F5B2A;
+}
+
+.tag-geo-settlement {
+  background: rgba(35, 91, 89, 0.14);
+  color: var(--accent-teal);
+}
+
+.tag-geo-topographic {
+  background: rgba(143, 91, 42, 0.15);
+  color: #8F5B2A;
+}
+
+[data-theme="dark"] .tag-geo-topographic {
+  color: #E0A86C;
+}
+
+.tag-geo-hydrographic {
+  background: rgba(37, 103, 149, 0.15);
+  color: #256795;
+}
+
+[data-theme="dark"] .tag-geo-hydrographic {
+  color: #77BBE6;
+}
+
+.gazetteer-notice {
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent-teal);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--bg-paper);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.gazetteer-notice p {
+  margin: 0 0 8px;
+}
+
+.gazetteer-notice p:last-child {
+  margin-bottom: 0;
+}
+
+.gazetteer-bridge-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-teal);
+  background: var(--accent-teal-soft);
+  font-size: 12.5px;
+}
+
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0 6px;
+}

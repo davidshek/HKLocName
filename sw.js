@@ -3,7 +3,7 @@
    IMPORTANT (iphone-app-pwa.md Rule #3): Increment CACHE_NAME on every update!
    ========================================================================== */
 
-const CACHE_NAME = 'hklocname-v2';
+const CACHE_NAME = 'hklocname-v3';
 const TILE_CACHE_NAME = 'hklocname-tiles-v1';
 const MAX_TILE_ENTRIES = 280;
 
@@ -28,7 +28,8 @@ const APP_SHELL_ASSETS = [
   './js/index-view.js',
   './js/map.js',
   './js/photo-utils.js',
-  './data/places.json'
+  './data/places.json',
+  './data/landsd_gazetteer.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -96,7 +97,11 @@ self.addEventListener('fetch', (event) => {
 
   // Same-origin data & HTML: Network-first falling back to cache
   if (url.origin === self.location.origin) {
-    if (req.mode === 'navigate' || url.pathname.endsWith('/data/places.json')) {
+    if (
+      req.mode === 'navigate' ||
+      url.pathname.endsWith('/data/places.json') ||
+      url.pathname.endsWith('/data/landsd_gazetteer.json')
+    ) {
       event.respondWith(
         fetch(req)
           .then((resp) => {

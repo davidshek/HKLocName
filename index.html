@@ -30,7 +30,7 @@
         <div class="hud-title-wrap">
           <div class="hud-title-row">
             <h1 class="hud-title">港名誌</h1>
-            <span id="app-version-badge" class="version-badge" aria-label="應用版本">v2</span>
+            <span id="app-version-badge" class="version-badge" aria-label="應用版本">v3</span>
           </div>
           <p id="status-msg" class="status-msg" role="status" aria-live="polite">載入香港地名史志資料庫…</p>
         </div>
@@ -132,11 +132,22 @@
         <button class="popover-close" type="button" data-close-popover aria-label="關閉">×</button>
       </div>
       <ul class="legend-list">
-        <li><span class="legend-dot dot-unexplored"></span><span>未探索歷史地名（墨青空心）</span></li>
+        <li><span class="legend-dot dot-unexplored"></span><span>史志考據（墨青印記）</span></li>
         <li><span class="legend-dot dot-explored"></span><span>已探索／實地打卡（朱砂印記）</span></li>
         <li><span class="legend-dot dot-custom"></span><span>個人自訂地名條目（琥珀印記）</span></li>
         <li><span class="legend-dot dot-gps"></span><span>目前 GPS 位置</span></li>
       </ul>
+      <div class="gazetteer-layer-box">
+        <label class="toggle-row">
+          <input id="toggle-empty-gazetteer" type="checkbox" />
+          <span><strong>顯示未有內容之官方總錄</strong><small>預設隱藏；加入筆記或打卡即自動顯示</small></span>
+        </label>
+        <div id="gazetteer-class-filters" class="geo-class-checks disabled-group">
+          <label><input type="checkbox" data-geo-class-toggle="Settlement" checked disabled /><span class="legend-dot dot-geo-settlement"></span>居住地</label>
+          <label><input type="checkbox" data-geo-class-toggle="Topographic" checked disabled /><span class="legend-dot dot-geo-topographic"></span>地形</label>
+          <label><input type="checkbox" data-geo-class-toggle="Hydrographic" checked disabled /><span class="legend-dot dot-geo-hydrographic"></span>水文</label>
+        </div>
+      </div>
       <div class="legend-actions">
         <button id="btn-fit-hk" class="btn-secondary btn-sm" type="button">縮放至全港十八區</button>
         <button id="btn-map-pick-mode" class="btn-primary btn-sm" type="button">＋ 在地圖選點新增地名</button>
@@ -172,8 +183,8 @@
 
           <div class="sheet-toolbar">
             <div class="segmented-mini" role="tablist" aria-label="附近篩選">
-              <button class="seg-btn active" type="button" data-nearby-filter="all">全部</button>
-              <button class="seg-btn" type="button" data-nearby-filter="unexplored">未探索</button>
+              <button class="seg-btn active" type="button" data-nearby-filter="content">有內容</button>
+              <button class="seg-btn" type="button" data-nearby-filter="gazetteer_all">附近總錄</button>
               <button class="seg-btn" type="button" data-nearby-filter="explored">已收錄</button>
             </div>
             <button id="btn-quick-add-place" class="chip-btn chip-accent" type="button">＋ 選點新增</button>
@@ -187,8 +198,8 @@
       <section id="view-index" class="view-panel scrollable-view" aria-label="考據索引">
         <div class="view-container">
           <div class="section-intro">
-            <h2>考據索引與全文檢索</h2>
-            <p>按歷史時期、地名成因、行政區域或全文關鍵字（涵蓋正文、異說、出處與個人筆記）系統檢索重溫。</p>
+            <h2>考據索引與地政總署地名總錄</h2>
+            <p>整合 54 處史志考據與 2,706 處地政總署官方地理名稱，按收錄層級、官方地理大類／細類、十八區與全文關鍵字系統檢索。</p>
           </div>
 
           <div class="search-box-wrap">
@@ -196,27 +207,43 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input id="index-search" type="search" class="search-input" placeholder="搜尋地名、舊稱、粵拼、文獻出處或個人筆記…" autocomplete="off" />
+            <input id="index-search" type="search" class="search-input" placeholder="搜尋中英文地名、別名、GEO_ID、出處或個人筆記…" autocomplete="off" />
             <button id="btn-clear-search" class="clear-search-btn hidden" type="button" aria-label="清除搜尋">×</button>
           </div>
 
           <div class="filter-grid">
             <label class="filter-field">
-              <span>歷史時期</span>
-              <select id="filter-era">
-                <option value="all">全部時期</option>
+              <span>收錄層級</span>
+              <select id="filter-tier">
+                <option value="content" selected>有內容條目（預設）</option>
+                <option value="curated">僅史志考據（54 處）</option>
+                <option value="gazetteer">地政總署官方總錄（2,706 處）</option>
+                <option value="custom">個人自訂條目</option>
+                <option value="all">全部條目</option>
               </select>
             </label>
             <label class="filter-field">
-              <span>地名成因</span>
-              <select id="filter-category">
-                <option value="all">全部成因</option>
+              <span>官方地理大類</span>
+              <select id="filter-geo-class">
+                <option value="all">全部地理大類</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>官方地理細類</span>
+              <select id="filter-geo-type">
+                <option value="all">全部地理細類</option>
               </select>
             </label>
             <label class="filter-field">
               <span>行政地區</span>
               <select id="filter-district">
                 <option value="all">全港十八區</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>歷史時期</span>
+              <select id="filter-era">
+                <option value="all">全部時期</option>
               </select>
             </label>
             <label class="filter-field">
@@ -342,10 +369,10 @@
           <div class="archive-card">
             <h3>資料出處聲明與離線狀態</h3>
             <ul class="about-list">
-              <li><strong>內置資料規模</strong>：全港十八區精選 54 處歷史地名、古街與古村，每條均附可查證文獻出處（《粵大記》、《新安縣志》、香港地方志中心、古物古蹟辦事處、香港記憶、政府檔案處等），具爭議說法均並列「異說辨析」。</li>
-              <li><strong>地圖版權</strong>：香港官方地圖及航拍底圖由香港特別行政區政府地政總署 CSDI 提供（<code>mapapi.hkmapservice.gov.hk</code>）；後備層由 OpenStreetMap 貢獻者提供。</li>
-              <li><strong>iPhone 主畫面安裝</strong>：於 Safari 點擊「分享」→「加入主畫面」即可以獨立全屏模式運作並離線查閱考據檔案。</li>
-              <li><strong>版本與快取</strong>：<span id="app-cache-ver">v2（hklocname-v2）</span></li>
+              <li><strong>內置資料規模</strong>：全港十八區精選 54 處深度史志考據條目（附《粵大記》、《新安縣志》、香港地方志中心、古蹟辦、香港記憶等可查證出處），並全量整合香港地政總署開放《地理名稱》總錄共 2,706 處（居住地 1,613、地形 796、水文 297；預設僅顯示有內容條目）。</li>
+              <li><strong>地圖版權</strong>：香港官方地圖、航拍底圖及《地理名稱》數據集（<code>landsd_rcd_1648571595120_89752</code>）由香港特別行政區政府地政總署 CSDI 與 data.gov.hk 提供；後備底圖由 OpenStreetMap 貢獻者提供。</li>
+              <li><strong>iPhone 主畫面安裝</strong>：於 Safari 點擊「分享」→「加入主畫面」即可以獨立全屏模式運作並離線查閱全部考據與官方總錄。</li>
+              <li><strong>版本與快取</strong>：<span id="app-cache-ver">v3（hklocname-v3）</span></li>
             </ul>
           </div>
         </div>

@@ -94,6 +94,8 @@ def main() -> int:
 
         if "'./data/places.json'" not in sw_text:
             errors.append("./data/places.json must be pre-cached in sw.js")
+        if "'./data/landsd_gazetteer.json'" not in sw_text:
+            errors.append("./data/landsd_gazetteer.json must be pre-cached in sw.js")
 
     # 3. Manifest checks
     if manifest_path.exists():

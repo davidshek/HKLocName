@@ -1,5 +1,5 @@
 /* ==========================================================================
-   dossier.js — Deep Research Mode Dossier Drawer & Field Note Interactions
+   dossier.js — Deep Research Mode Dossier & Official LandsD Gazetteer Drawer
    ========================================================================== */
 
 import {
@@ -7,6 +7,8 @@ import {
   formatDateTime,
   formatDistance,
   haversineMeters,
+  labelForGeoClass,
+  labelForGeoType,
   sanitizeUrl
 } from './geo-utils.js';
 import { compressImageFile } from './photo-utils.js';
@@ -27,16 +29,26 @@ export function renderDossier({
   const withinGps = distMeters != null && distMeters <= gpsRadius;
 
   const altNamesHtml = place.alt_names?.length
-    ? `<p class="alt-names-line"><strong>舊稱／別稱：</strong>${place.alt_names.map(escapeHtml).join('、')}</p>`
+    ? `<p class="alt-names-line"><strong>舊稱／官方別名：</strong>${place.alt_names.map(escapeHtml).join('、')}</p>`
     : '';
 
   const categoryBadges = (place.categories || [])
     .map((c) => `<span class="tag-pill">${escapeHtml(c)}</span>`)
     .join('');
 
+  const officialGeoBadge = place.place_class
+    ? `<span class="tag-pill tag-geo-${escapeHtml(place.place_class.toLowerCase())}">${escapeHtml(labelForGeoClass(place.place_class))} · ${escapeHtml(labelForGeoType(place.place_type))}</span>`
+    : '';
+
+  const geoIdBadge = place.geo_name_id
+    ? `<span class="jyutping-pill">GEO_ID #${escapeHtml(place.geo_name_id)}</span>`
+    : '';
+
   let statusBadge = '';
   if (place.isCustom) {
     statusBadge = `<span class="tag-pill tag-custom">自訂條目</span>`;
+  } else if (place.tier === 'gazetteer') {
+    statusBadge = `<span class="tag-pill">地政總署官方總錄</span>`;
   }
   if (record?.gpsVerified) {
     statusBadge += `<span class="tag-pill tag-explored">實地 GPS 踏足</span>`;
@@ -52,6 +64,24 @@ export function renderDossier({
   } else if (record?.explored) {
     checkInLabel = '已收錄（點擊取消標記）';
   }
+
+  const originSectionHtml =
+    place.tier === 'gazetteer'
+      ? `
+        <section class="dossier-section">
+          <h3>地政總署官方地理檔案</h3>
+          <div class="gazetteer-notice">
+            <p>此地名收錄自香港地政總署測繪處《地理名稱》開放數據集（官方分類：<strong>${escapeHtml(labelForGeoClass(place.place_class))} · ${escapeHtml(labelForGeoType(place.place_type))}</strong>，座標 <code>${place.lat.toFixed(5)}, ${place.lng.toFixed(5)}</code>）。</p>
+            <p>目前尚未內置史志故事（嚴守絕不虛構原則）。你可於下方撰寫個人田野筆記、上載現場相片、標記打卡或補充文獻考證出處——<strong>一旦加入內容，此地名將自動顯示於預設地圖</strong>。</p>
+          </div>
+        </section>
+      `
+      : `
+        <section class="dossier-section">
+          <h3>地名由來與史志考述</h3>
+          <p class="dossier-prose">${escapeHtml(place.origin_story)}</p>
+        </section>
+      `;
 
   const theoriesHtml = place.variant_theories?.length
     ? `
@@ -161,7 +191,7 @@ export function renderDossier({
       `
         )
         .join('')
-    : '<p class="helper-note">尚未撰寫田野筆記，隨時記錄你的現場觀察或讀史心得。</p>';
+    : '<p class="helper-note">尚未撰寫田野筆記，隨時記錄你的現場觀察、街坊口述或讀史心得。</p>';
 
   const photosHtml = photos.length
     ? `
@@ -184,7 +214,8 @@ export function renderDossier({
     <div class="dossier-header">
       <div class="dossier-kicker">
         <span class="tag-pill">${escapeHtml(place.region)} · ${escapeHtml(place.district)}</span>
-        <span class="tag-pill tag-era">${escapeHtml(place.era)}</span>
+        ${officialGeoBadge}
+        ${place.era && place.tier !== 'gazetteer' ? `<span class="tag-pill tag-era">${escapeHtml(place.era)}</span>` : ''}
         ${statusBadge}
         ${distMeters != null ? `<span class="dist-badge">距目前位置 ${escapeHtml(formatDistance(distMeters))}</span>` : ''}
       </div>
@@ -192,9 +223,10 @@ export function renderDossier({
       <div class="dossier-subtitle">
         ${place.name_en ? `<span>${escapeHtml(place.name_en)}</span>` : ''}
         ${place.jyutping ? `<span class="jyutping-pill">${escapeHtml(place.jyutping)}</span>` : ''}
+        ${geoIdBadge}
       </div>
       ${altNamesHtml}
-      <div class="place-row-tags" style="margin-top:8px;">${categoryBadges}</div>
+      ${categoryBadges ? `<div class="place-row-tags" style="margin-top:8px;">${categoryBadges}</div>` : ''}
       <div class="dossier-action-bar">
         <button id="btn-dossier-checkin" class="${record?.explored ? 'btn-secondary' : 'btn-primary'} btn-sm" type="button">
           ${escapeHtml(checkInLabel)}
@@ -204,11 +236,7 @@ export function renderDossier({
       ${record?.visitedAt ? `<p class="helper-note">最近打卡／收錄：${escapeHtml(formatDateTime(record.visitedAt))}</p>` : ''}
     </div>
 
-    <section class="dossier-section">
-      <h3>地名由來與史志考述</h3>
-      <p class="dossier-prose">${escapeHtml(place.origin_story)}</p>
-    </section>
-
+    ${originSectionHtml}
     ${theoriesHtml}
     ${timelineHtml}
     ${relatedHtml}
@@ -248,7 +276,6 @@ export function renderDossier({
     </section>
   `;
 
-  // Bind event listeners cleanly
   containerEl.querySelector('#btn-dossier-checkin')?.addEventListener('click', () => {
     callbacks.onToggleCheckIn(place, withinGps);
   });

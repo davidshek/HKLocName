@@ -1,12 +1,15 @@
 /* ==========================================================================
-   app.js — Main Application Bootstrap, Routing, Nearby Sheet & iOS Touch Guard
+   app.js — Main Application Bootstrap, LandsD Gazetteer Merge & Content-First Map
    ========================================================================== */
 
 import {
   HK_DISTRICTS,
   escapeHtml,
   formatDistance,
+  hasPlaceContent,
   haversineMeters,
+  labelForGeoClass,
+  labelForGeoType,
   regionForDistrict
 } from './geo-utils.js';
 import {
@@ -28,30 +31,39 @@ import {
 } from './db.js';
 import { HKMapController } from './map.js';
 import { renderDossier } from './dossier.js';
-import { populateIndexFilters, renderIndexView } from './index-view.js';
+import {
+  populateGeoTypeOptions,
+  populateIndexFilters,
+  renderIndexView,
+  resetIndexPagination
+} from './index-view.js';
 import { renderFieldLog } from './field-log.js';
 
-const APP_VERSION = 'v2';
+const APP_VERSION = 'v3';
 const APP_CACHE_DISPLAY = `hklocname-${APP_VERSION}`;
 
 const state = {
   builtInPlaces: [],
+  gazetteerPlaces: [],
+  gazetteerMeta: null,
   customPlaces: [],
   allPlaces: [],
   allPlacesMap: new Map(),
   recordsMap: new Map(),
   photosList: [],
+  photoPlaceIds: new Set(),
   userCoords: null,
   activeTab: 'map',
-  nearbyFilter: 'all',
+  nearbyFilter: 'content',
   nearbyState: 'peek',
   fieldSubtab: 'timeline',
   activeDossierId: null,
   themePref: 'system',
   mapLayer: 'archival',
   gpsRadius: 350,
-  fullscreen: false,
-  geoWatchId: null
+  showEmptyGazetteer: false,
+  enabledGeoClasses: ['Settlement', 'Topographic', 'Hydrographic'],
+  fullscreen: false
 };
 
 let mapCtrl = null;
@@ -72,12 +84,37 @@ function setStatusMsg(msg) {
   if (el) el.textContent = msg;
 }
 
+function rebuildPhotoIndex() {
+  state.photoPlaceIds = new Set(state.photosList.map((p) => p.placeId));
+}
+
 function rebuildPlacesIndex() {
   state.allPlaces = [
     ...state.builtInPlaces,
-    ...state.customPlaces.map((c) => ({ ...c, isCustom: true }))
+    ...state.customPlaces.map((c) => ({ ...c, tier: 'custom', isCustom: true })),
+    ...state.gazetteerPlaces
   ];
   state.allPlacesMap = new Map(state.allPlaces.map((p) => [p.id, p]));
+}
+
+function countContentPlaces() {
+  let count = 0;
+  for (const p of state.allPlaces) {
+    if (hasPlaceContent(p, state.recordsMap.get(p.id), state.photoPlaceIds)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function updateDefaultStatusLine() {
+  const contentCount = countContentPlaces();
+  const officialTotal = state.gazetteerMeta?.total_official_geo_names || 0;
+  if (officialTotal > 0) {
+    setStatusMsg(`已顯示 ${contentCount} 處有內容地名 · 總錄 ${officialTotal} 處`);
+  } else {
+    setStatusMsg(`全港十八區 · 共 ${contentCount} 處考據條目`);
+  }
 }
 
 function applyTheme(pref) {
@@ -110,7 +147,6 @@ function setFullscreen(enabled) {
   exitPill.classList.toggle('hidden', !enabled);
   document.getElementById('btn-fullscreen').setAttribute('aria-pressed', String(enabled));
 
-  // iOS Safari touch-recovery guard: ensure no stale focus or blocked pointer-events after exiting fullscreen
   if (!enabled) {
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();
@@ -165,58 +201,80 @@ function renderNearbyList() {
   const metaEl = document.getElementById('nearby-meta');
   const headingEl = document.getElementById('nearby-heading');
 
-  let items = state.allPlaces.map((place) => {
+  let items = [];
+  for (const place of state.allPlaces) {
     const rec = state.recordsMap.get(place.id);
+    const hasContent = hasPlaceContent(place, rec, state.photoPlaceIds);
+
+    if (state.nearbyFilter === 'content' && !hasContent) continue;
+    if (state.nearbyFilter === 'explored' && !rec?.explored) continue;
+
     const dist = state.userCoords
       ? haversineMeters(state.userCoords.lat, state.userCoords.lng, place.lat, place.lng)
       : null;
-    return { place, rec, dist };
-  });
-
-  if (state.nearbyFilter === 'unexplored') {
-    items = items.filter((i) => !i.rec?.explored);
-  } else if (state.nearbyFilter === 'explored') {
-    items = items.filter((i) => i.rec?.explored);
+    items.push({ place, rec, hasContent, dist });
   }
 
   if (state.userCoords) {
     items.sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
-    headingEl.textContent = '附近歷史地名（按距離）';
-    const nearest = items[0];
-    metaEl.textContent = nearest
-      ? `最近：${nearest.place.name_zh}（${formatDistance(nearest.dist)}）· 共 ${items.length} 處`
-      : `目前篩選無條目`;
   } else {
-    headingEl.textContent = '全港歷史地名一覽';
-    metaEl.textContent = `全港 18 區共 ${items.length} 處考據條目 · 點擊定位按距離排序`;
+    items.sort((a, b) => {
+      if (a.hasContent !== b.hasContent) return a.hasContent ? -1 : 1;
+      return a.place.name_zh.localeCompare(b.place.name_zh, 'zh-HK');
+    });
   }
 
-  if (!items.length) {
+  const totalMatching = items.length;
+  const displayItems = state.nearbyFilter === 'gazetteer_all' ? items.slice(0, 60) : items.slice(0, 120);
+
+  if (state.userCoords) {
+    headingEl.textContent =
+      state.nearbyFilter === 'gazetteer_all' ? '附近官方地名總錄（前 60 處）' : '附近有內容地名（按距離）';
+    const nearest = displayItems[0];
+    metaEl.textContent = nearest
+      ? `最近：${nearest.place.name_zh}（${formatDistance(nearest.dist)}）· 共 ${totalMatching} 處`
+      : '目前篩選無條目';
+  } else {
+    headingEl.textContent =
+      state.nearbyFilter === 'gazetteer_all' ? '地政總署官方總錄（前 60 處）' : '有內容之歷史地名';
+    metaEl.textContent =
+      state.nearbyFilter === 'gazetteer_all'
+        ? `收錄全港 ${totalMatching} 處 · 點擊右上定位按距離排序`
+        : `共 ${totalMatching} 處有內容地名 · 點擊定位按距離排序`;
+  }
+
+  if (!displayItems.length) {
     listEl.innerHTML = `<div class="empty-state">目前篩選下暫無地名條目。</div>`;
     return;
   }
 
-  listEl.innerHTML = items
-    .map(({ place, rec, dist }) => `
-      <article class="place-row-card" role="listitem" data-place-id="${escapeHtml(place.id)}">
-        <div class="place-row-main">
-          <div class="place-row-title-line">
-            <h3 class="place-row-title">${escapeHtml(place.name_zh)}</h3>
-            <span class="place-row-en">${escapeHtml(place.name_en || '')}</span>
+  listEl.innerHTML = displayItems
+    .map(({ place, rec, dist }) => {
+      const geoPill = place.place_class
+        ? `<span class="tag-pill tag-geo-${escapeHtml(place.place_class.toLowerCase())}">${escapeHtml(labelForGeoClass(place.place_class))} · ${escapeHtml(labelForGeoType(place.place_type))}</span>`
+        : '';
+      return `
+        <article class="place-row-card" role="listitem" data-place-id="${escapeHtml(place.id)}">
+          <div class="place-row-main">
+            <div class="place-row-title-line">
+              <h3 class="place-row-title">${escapeHtml(place.name_zh)}</h3>
+              <span class="place-row-en">${escapeHtml(place.name_en || '')}</span>
+            </div>
+            <p class="place-row-summary">${escapeHtml(place.summary)}</p>
+            <div class="place-row-tags">
+              ${geoPill}
+              ${place.tier === 'curated' ? `<span class="tag-pill tag-era">${escapeHtml(place.era)}</span>` : ''}
+              ${place.isCustom ? `<span class="tag-pill tag-custom">自訂</span>` : ''}
+              ${rec?.gpsVerified ? `<span class="tag-pill tag-explored">GPS 踏足</span>` : rec?.explored ? `<span class="tag-pill tag-explored">已收錄</span>` : ''}
+            </div>
           </div>
-          <p class="place-row-summary">${escapeHtml(place.summary)}</p>
-          <div class="place-row-tags">
-            <span class="tag-pill tag-era">${escapeHtml(place.era)}</span>
-            ${place.isCustom ? `<span class="tag-pill tag-custom">自訂</span>` : ''}
-            ${rec?.gpsVerified ? `<span class="tag-pill tag-explored">GPS 踏足</span>` : rec?.explored ? `<span class="tag-pill tag-explored">已收錄</span>` : ''}
+          <div class="place-row-side">
+            ${dist != null ? `<span class="dist-badge">${escapeHtml(formatDistance(dist))}</span>` : ''}
+            <span class="district-pill">${escapeHtml(place.district)}</span>
           </div>
-        </div>
-        <div class="place-row-side">
-          ${dist != null ? `<span class="dist-badge">${escapeHtml(formatDistance(dist))}</span>` : ''}
-          <span class="district-pill">${escapeHtml(place.district)}</span>
-        </div>
-      </article>
-    `)
+        </article>
+      `;
+    })
     .join('');
 
   listEl.querySelectorAll('[data-place-id]').forEach((card) => {
@@ -230,6 +288,7 @@ function renderIndex() {
   renderIndexView({
     allPlaces: state.allPlaces,
     recordsMap: state.recordsMap,
+    photoPlaceIds: state.photoPlaceIds,
     userCoords: state.userCoords,
     onOpenPlace: openPlaceDossier,
     onLocatePlace: locatePlaceOnMap
@@ -253,11 +312,15 @@ function renderField() {
 }
 
 function refreshAllViews() {
+  rebuildPhotoIndex();
   if (mapCtrl) {
-    mapCtrl.renderPins(state.allPlaces, state.recordsMap);
+    mapCtrl.renderPins(state.allPlaces, state.recordsMap, state.photoPlaceIds);
   }
   populateIndexFilters(state.allPlaces);
   renderNearbyList();
+  if (!state.userCoords) {
+    updateDefaultStatusLine();
+  }
   if (state.activeTab === 'index') renderIndex();
   if (state.activeTab === 'field') renderField();
 }
@@ -592,6 +655,17 @@ function triggerDownload(filename, content, mimeType) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function syncGazetteerControlsUI() {
+  const toggleEl = document.getElementById('toggle-empty-gazetteer');
+  const classWrap = document.getElementById('gazetteer-class-filters');
+  if (toggleEl) toggleEl.checked = state.showEmptyGazetteer;
+  if (classWrap) classWrap.classList.toggle('disabled-group', !state.showEmptyGazetteer);
+  document.querySelectorAll('[data-geo-class-toggle]').forEach((cb) => {
+    cb.checked = state.enabledGeoClasses.includes(cb.dataset.geoClassToggle);
+    cb.disabled = !state.showEmptyGazetteer;
+  });
+}
+
 function bindEvents() {
   // Bottom Tab Navigation
   document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -635,6 +709,33 @@ function bindEvents() {
       mapCtrl.setLayer(radio.value);
       await setSetting('mapLayer', radio.value);
       closePopovers();
+    });
+  });
+
+  // On-demand LandsD empty gazetteer map layer toggle (OFF by default)
+  document.getElementById('toggle-empty-gazetteer').addEventListener('change', (e) => {
+    state.showEmptyGazetteer = e.target.checked;
+    syncGazetteerControlsUI();
+    mapCtrl.setGazetteerOptions({
+      showEmpty: state.showEmptyGazetteer,
+      enabledClasses: state.enabledGeoClasses
+    });
+    showToast(
+      state.showEmptyGazetteer
+        ? '已開啟地政總署官方總錄圖層（點擊圓點可查看或補記）'
+        : '已隱藏無內容之官方總錄，僅顯示有內容地名'
+    );
+  });
+
+  document.querySelectorAll('[data-geo-class-toggle]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      state.enabledGeoClasses = Array.from(document.querySelectorAll('[data-geo-class-toggle]'))
+        .filter((el) => el.checked)
+        .map((el) => el.dataset.geoClassToggle);
+      mapCtrl.setGazetteerOptions({
+        showEmpty: state.showEmptyGazetteer,
+        enabledClasses: state.enabledGeoClasses
+      });
     });
   });
 
@@ -725,15 +826,25 @@ function bindEvents() {
   });
   document.getElementById('btn-dossier-bookmark').addEventListener('click', handleToggleBookmark);
 
-  // Index filters
-  ['index-search', 'filter-era', 'filter-category', 'filter-district', 'filter-status', 'index-sort'].forEach(
+  // Index filters (with pagination reset & dependent geo-type refresh)
+  document.getElementById('filter-geo-class').addEventListener('change', (e) => {
+    populateGeoTypeOptions(state.allPlaces, e.target.value);
+    resetIndexPagination();
+    renderIndex();
+  });
+
+  ['index-search', 'filter-tier', 'filter-geo-type', 'filter-district', 'filter-era', 'filter-status', 'index-sort'].forEach(
     (id) => {
       const el = document.getElementById(id);
-      el.addEventListener(id === 'index-search' ? 'input' : 'change', renderIndex);
+      el.addEventListener(id === 'index-search' ? 'input' : 'change', () => {
+        resetIndexPagination();
+        renderIndex();
+      });
     }
   );
   document.getElementById('btn-clear-search').addEventListener('click', () => {
     document.getElementById('index-search').value = '';
+    resetIndexPagination();
     renderIndex();
   });
 
@@ -778,6 +889,7 @@ function bindEvents() {
 
     const customPlace = {
       id,
+      tier: 'custom',
       isCustom: true,
       name_zh: document.getElementById('cp-name-zh').value.trim(),
       name_en: document.getElementById('cp-name-en').value.trim(),
@@ -891,6 +1003,72 @@ function bindEvents() {
   });
 }
 
+function hydrateGazetteer(gazData, curatedPlaces) {
+  state.gazetteerMeta = gazData;
+  const curatedLinks = gazData.curated_links || {};
+  const srcInfo = gazData.source || {};
+
+  // Enrich matched curated places with official GEO_NAME_ID, PLACE_CLASS, PLACE_TYPE & official aliases
+  for (const place of curatedPlaces) {
+    place.tier = 'curated';
+    const link = curatedLinks[place.id];
+    if (link) {
+      place.geo_name_id = link.geo_name_id;
+      place.place_class = link.place_class;
+      place.place_type = link.place_type;
+      if (link.aliases?.length) {
+        const merged = new Set([...(place.alt_names || []), ...link.aliases]);
+        place.alt_names = Array.from(merged);
+      }
+    }
+  }
+
+  // Build shared verifiable official source object for standalone gazetteer entries
+  const sharedSources = [
+    {
+      title: srcInfo.name || '香港地政總署《地理名稱》開放數據集',
+      publisher: srcInfo.publisher || '香港特別行政區政府地政總署（CSDI）',
+      url: srcInfo.data_gov_url || '',
+      note: `data.gov.hk 資源 ${srcInfo.resource_id || ''}（匯入日期：${srcInfo.imported_at || ''}）`
+    },
+    {
+      title: '空間數據共享平台入門網站（CSDI GeoPortal）地方名稱數據集',
+      publisher: '香港空間數據共享平台（CSDI）',
+      url: srcInfo.csdi_url || '',
+      note: `Dataset ID: ${srcInfo.dataset_id || ''}`
+    }
+  ];
+
+  state.gazetteerPlaces = (gazData.entries || []).map((row) => {
+    const [gid, nameZh, nameEn, aliases, district, pclass, ptype, lat, lng] = row;
+    const clsZh = labelForGeoClass(pclass);
+    const typeZh = labelForGeoType(ptype);
+    return {
+      id: `landsd-${gid}`,
+      geo_name_id: gid,
+      tier: 'gazetteer',
+      name_zh: nameZh,
+      name_en: nameEn,
+      alt_names: aliases || [],
+      jyutping: '',
+      district,
+      region: regionForDistrict(district),
+      place_class: pclass,
+      place_type: ptype,
+      lat,
+      lng,
+      era: '地政總署總錄（待考據）',
+      categories: [`${clsZh}·${typeZh}`],
+      summary: `地政總署官方總錄（${clsZh} · ${typeZh}，GEO_ID #${gid}）`,
+      origin_story: '',
+      variant_theories: [],
+      timeline: [],
+      related_ids: [],
+      sources: sharedSources
+    };
+  });
+}
+
 async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
@@ -913,8 +1091,10 @@ async function init() {
   const versionBadge = document.getElementById('app-version-badge');
   if (versionBadge) versionBadge.textContent = APP_VERSION;
   document.getElementById('app-cache-ver').textContent = `${APP_VERSION}（${APP_CACHE_DISPLAY}）`;
+
   populateCustomDistrictSelect();
   bindEvents();
+  syncGazetteerControlsUI();
 
   // Load saved preferences
   const [savedTheme, savedLayer, savedRadius] = await Promise.all([
@@ -939,13 +1119,25 @@ async function init() {
     }
   });
   mapCtrl.setLayer(savedLayer);
+  mapCtrl.setGazetteerOptions({
+    showEmpty: state.showEmptyGazetteer,
+    enabledClasses: state.enabledGeoClasses
+  });
 
-  // Load curated verified historical dataset + local user records
+  // Load curated verified historical dataset + official LandsD gazetteer in parallel
   try {
-    const resp = await fetch('./data/places.json');
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const dataset = await resp.json();
-    state.builtInPlaces = dataset.places || [];
+    const [curatedResp, gazResp] = await Promise.all([
+      fetch('./data/places.json'),
+      fetch('./data/landsd_gazetteer.json')
+    ]);
+    if (!curatedResp.ok) throw new Error(`places.json HTTP ${curatedResp.status}`);
+    const curatedDataset = await curatedResp.json();
+    state.builtInPlaces = (curatedDataset.places || []).map((p) => ({ ...p, tier: 'curated' }));
+
+    if (gazResp.ok) {
+      const gazDataset = await gazResp.json();
+      hydrateGazetteer(gazDataset, state.builtInPlaces);
+    }
   } catch (err) {
     setStatusMsg('載入地名資料庫失敗，請檢查檔案');
     console.error(err);
@@ -964,7 +1156,6 @@ async function init() {
 
   rebuildPlacesIndex();
   refreshAllViews();
-  setStatusMsg(`全港十八區 · 共 ${state.allPlaces.length} 處考據條目`);
 
   registerServiceWorker();
 }
