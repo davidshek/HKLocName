@@ -76,6 +76,68 @@ export function labelForGeoType(code) {
   return entry ? entry.zh : code;
 }
 
+// Verified 12 Hong Kong Toponymy Etymology Classes (饒玖才《香港地名探索》／《香港的地名與地方歷史》)
+export const RAO_ETYMOLOGY_CLASSES = [
+  { id: '肖形地名', desc: '因山川、島嶼或海灣形貌酷似器物、動物而得名' },
+  { id: '示位地名', desc: '按地理方位、上下游或相對位置命名' },
+  { id: '說明地名', desc: '直接描述當地自然環境、水深土質或地形特徵' },
+  { id: '物產地名', desc: '因昔日盛產特定動植物、礦石或經濟物產命名' },
+  { id: '用途地名', desc: '反映該地昔日功能、設施、碼頭或行業用途' },
+  { id: '族性地名', desc: '反映聚居族群、原居民姓氏或鄉村宗族背景' },
+  { id: '祈願地名', desc: '寄託興旺、平安或避諱雅化之意願' },
+  { id: '歷史地名', desc: '源於歷史事件、朝代建置、軍事駐防或官員名號' },
+  { id: '掌故地名', desc: '源自民間傳說、歷史人物足跡或地方掌故' },
+  { id: '宗教地名', desc: '因廟宇、高僧、教堂或傳統宗教信仰衍生' },
+  { id: '風水地名', desc: '基於傳統風水堪輿格局或山脈龍氣觀念命名' },
+  { id: '其他地名', desc: '音譯轉訛、地名移位或其他複合來源' }
+];
+
+// Verified Historical Contexts (《香港志：自然・建置與地區概況 人口》，香港地方志中心，2023)
+export const HK_CHRONICLES_CONTEXTS = [
+  '歷朝建置與海防',
+  '古代鄉里與傳統產業社區',
+  '開埠市區與維多利亞城演變',
+  '近代新市鎮與十八區演變'
+];
+
+// Cantonese Toponymic Generic Suffixes (粵語地名通名，參考饒玖才地名通名梳理)
+export const CANTONESE_GENERICS = {
+  bay_water: {
+    label: '海灣與水域（灣・環・澳・港・門・峽）',
+    chars: ['灣', '環', '還', '澳', '港', '海', '塘', '門', '峽'],
+    placeTypes: ['Bay', 'Harbour', 'Strait', 'Channel']
+  },
+  hill_pass: {
+    label: '山嶺與坳谷（山・峰・嶺・坳・頂・崗・谷）',
+    chars: ['山', '峰', '嶺', '坳', '頂', '崗', '岡', '峒', '谷', '墩'],
+    placeTypes: ['Hill', 'Pass', 'Valley']
+  },
+  island_cape: {
+    label: '島嶼與海角（島・洲・嶼・排・礁・咀・角）',
+    chars: ['島', '洲', '嶼', '排', '礁', '咀', '嘴', '角', '頭', '半島'],
+    placeTypes: ['Island', 'Islands', 'Reef', 'Cape', 'Peninsula']
+  },
+  stream_pool: {
+    label: '河溪與潭涌（河・溪・涌・坑・澗・潭・瀝）',
+    chars: ['河', '溪', '涌', '坑', '澗', '潭', '瀝', '泉', '瀑'],
+    placeTypes: ['River', 'Stream']
+  },
+  settlement: {
+    label: '聚落與建置（村・圍・墟・寮・坊・約・埗・城）',
+    chars: ['村', '圍', '墟', '市', '寮', '坊', '約', '埗', '埠', '城', '營', '寨'],
+    placeTypes: ['Village', 'Town']
+  }
+};
+
+export function matchCantoneseGeneric(place, groupKey) {
+  if (!place || !groupKey || groupKey === 'all') return true;
+  const grp = CANTONESE_GENERICS[groupKey];
+  if (!grp) return true;
+  if (place.place_type && grp.placeTypes.includes(place.place_type)) return true;
+  const hay = `${place.name_zh || ''} ${(place.alt_names || []).join(' ')}`;
+  return grp.chars.some((ch) => hay.includes(ch));
+}
+
 /**
  * Core "有內容先顯示" visibility rule:
  * Empty official LandsD gazetteer entries remain hidden by default until they

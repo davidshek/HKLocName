@@ -19,6 +19,20 @@ EXPECTED_PACKS = {
     "hiking_trails": ("trails", "geopark", "country_parks", "closed_trails"),
     "hiking_spots": ("attractions", "viewing_points", "campsites", "tree_walks"),
     "hiking_facilities": ("entries",),
+    "osm_nature": ("entries",),
+    "osm_historic": ("entries",),
+}
+
+VALID_RAO_ETYMOLOGY = {
+    "肖形地名", "示位地名", "說明地名", "物產地名", "用途地名", "族性地名",
+    "祈願地名", "歷史地名", "掌故地名", "宗教地名", "風水地名", "其他地名",
+}
+
+VALID_CHRONICLE_CONTEXTS = {
+    "歷朝建置與海防",
+    "古代鄉里與傳統產業社區",
+    "開埠市區與維多利亞城演變",
+    "近代新市鎮與十八區演變",
 }
 
 VALID_GEO_CLASSES = {"Settlement", "Topographic", "Hydrographic"}
@@ -78,6 +92,18 @@ def main() -> int:
         cats = p.get("categories")
         if not isinstance(cats, list) or len(cats) == 0:
             errors.append(f"{pid}: must have at least one category")
+
+        etym = p.get("etymology_classes")
+        if not isinstance(etym, list) or len(etym) == 0:
+            errors.append(f"{pid}: missing Rao etymology_classes")
+        else:
+            for ec in etym:
+                if ec not in VALID_RAO_ETYMOLOGY:
+                    errors.append(f"{pid}: invalid Rao etymology class '{ec}'")
+
+        cctx = p.get("chronicle_context")
+        if cctx not in VALID_CHRONICLE_CONTEXTS:
+            errors.append(f"{pid}: invalid HK Chronicles context '{cctx}'")
 
         timeline = p.get("timeline")
         if not isinstance(timeline, list) or len(timeline) < 2:
@@ -212,9 +238,9 @@ def main() -> int:
         return 1
 
     print(
-        f"PASS: data/places.json ({len(places)} curated across 18 districts) + "
+        f"PASS: data/places.json ({len(places)} curated across 18 districts, Rao+HKChronicles tagged) + "
         f"data/landsd_gazetteer.json ({len(seen_gids)} official LandsD geographic names) + "
-        f"7 v4 open-data packs ({total_pack_records} records) all validated."
+        f"{len(EXPECTED_PACKS)} v5 open-data & OSM packs ({total_pack_records} records) all validated."
     )
     return 0
 

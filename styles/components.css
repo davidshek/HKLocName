@@ -1291,3 +1291,123 @@
   max-height: 240px;
   object-fit: cover;
 }
+
+/* --- v5: Overpass Explorer, Scholarly Toponymy Badges & Focus Pin --- */
+.subtab-bar-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.tag-etymology {
+  background: rgba(139, 92, 246, 0.14);
+  color: #6D28D9;
+}
+
+[data-theme="dark"] .tag-etymology {
+  color: #C4B5FD;
+}
+
+.tag-chronicle {
+  background: rgba(180, 83, 9, 0.14);
+  color: #9A3412;
+}
+
+[data-theme="dark"] .tag-chronicle {
+  color: #FDBA74;
+}
+
+.hk-pin.overpass-focus .hk-pin-dot {
+  background: #7C3AED;
+}
+
+.op-preset-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.op-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.op-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-paper);
+  color: var(--ink-primary);
+  font-size: 13.5px;
+}
+
+.op-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.op-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.op-check input {
+  accent-color: var(--accent-teal);
+}
+
+.op-ql-editor {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border-rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.op-cache-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.op-cache-title {
+  font-size: 11.5px;
+  color: var(--ink-tertiary);
+}
+
+.op-export-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.op-export-bar button:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.op-odbl-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: var(--ink-tertiary);
+}
+
+.op-odbl-note a {
+  color: var(--accent-teal);
+  text-decoration: underline;
+}

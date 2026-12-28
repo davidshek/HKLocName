@@ -30,7 +30,7 @@
         <div class="hud-title-wrap">
           <div class="hud-title-row">
             <h1 class="hud-title">港名誌</h1>
-            <span id="app-version-badge" class="version-badge" aria-label="應用版本">v4</span>
+            <span id="app-version-badge" class="version-badge" aria-label="應用版本">v5</span>
           </div>
           <p id="status-msg" class="status-msg" role="status" aria-live="polite">載入香港地名史志資料庫…</p>
         </div>
@@ -208,6 +208,22 @@
         </div>
       </details>
 
+      <details class="layer-group-details">
+        <summary>OpenStreetMap 民間與自然地貌（10 圖層）</summary>
+        <div class="overlay-check-list">
+          <label><input type="checkbox" data-overlay-layer="osm_bay" /><span class="legend-dot" style="background:#0E7490;"></span>OSM 海灣（466，含民間舊稱）</label>
+          <label><input type="checkbox" data-overlay-layer="osm_peak" /><span class="legend-dot" style="background:#5B6E2D;"></span>OSM 山峰（989，含行山俗稱）</label>
+          <label><input type="checkbox" data-overlay-layer="osm_cape" /><span class="legend-dot" style="background:#0F766E;"></span>OSM 海角／咀（330）</label>
+          <label><input type="checkbox" data-overlay-layer="osm_island" /><span class="legend-dot" style="background:#1D4ED8;"></span>OSM 島嶼與礁洲（294）</label>
+          <label><input type="checkbox" data-overlay-layer="osm_saddle" /><span class="legend-dot" style="background:#6D7F34;"></span>OSM 山坳（209）</label>
+          <label><input type="checkbox" data-overlay-layer="osm_rock" /><span class="legend-dot" style="background:#78716C;"></span>OSM 奇石與崖壁（271）</label>
+          <label><input type="checkbox" data-overlay-layer="osm_cave" /><span class="legend-dot" style="background:#57534E;"></span>OSM 洞穴（123）</label>
+          <label><input type="checkbox" data-overlay-layer="osm_waterfall" /><span class="legend-dot" style="background:#0284C7;"></span>OSM 瀑布（83）</label>
+          <label><input type="checkbox" data-overlay-layer="osm_beach" /><span class="legend-dot" style="background:#D97706;"></span>OSM 沙灘（80）</label>
+          <label><input type="checkbox" data-overlay-layer="osm_historic" /><span class="legend-dot" style="background:#9F1239;"></span>OSM 民間歷史遺跡（553）</label>
+        </div>
+      </details>
+
       <div class="legend-actions">
         <button id="btn-fit-hk" class="btn-secondary btn-sm" type="button">縮放至全港十八區</button>
         <button id="btn-map-pick-mode" class="btn-primary btn-sm" type="button">＋ 在地圖選點新增地名</button>
@@ -218,6 +234,12 @@
     <div id="pick-banner" class="pick-banner hidden" role="status">
       <span>請輕點地圖上嘅目標位置以設定新地名座標</span>
       <button id="btn-cancel-pick" class="btn-ghost-light btn-sm" type="button">取消</button>
+    </div>
+
+    <!-- Overpass Search Results Active Banner on Map -->
+    <div id="overpass-map-banner" class="pick-banner overpass-map-banner hidden" role="status">
+      <span id="overpass-map-label" class="banner-ellipsis">Overpass 探索結果</span>
+      <button id="btn-clear-overpass-map" class="btn-ghost-light btn-sm" type="button">清除</button>
     </div>
 
     <!-- Main Viewports -->
@@ -254,14 +276,20 @@
         </aside>
       </section>
 
-      <!-- TAB 2: RESEARCH INDEX -->
+      <!-- TAB 2: RESEARCH INDEX & LIVE OVERPASS EXPLORER -->
       <section id="view-index" class="view-panel scrollable-view" aria-label="考據索引">
         <div class="view-container">
           <div class="section-intro">
-            <h2>多主題考據索引與官方總錄</h2>
-            <p>整合 54 處史志考據、2,706 處地政總署官方地理名稱，並按需載入法定古蹟、已評級歷史建築、古樹名木與漁護署山野郊遊資料庫。</p>
+            <h2>考據索引、地名學分類與 Overpass 探索</h2>
+            <p>整合史志考據、地政總署總錄、政府文物／山野包與 OpenStreetMap 民間地貌，並參考饒玖才地名十二類、粵語地名通名及《香港志》脈絡檢索。</p>
           </div>
 
+          <div class="subtab-bar subtab-bar-2" role="tablist" aria-label="檢索模式">
+            <button class="subtab-btn active" type="button" data-index-tab="local">本地考據索引</button>
+            <button class="subtab-btn" type="button" data-index-tab="overpass">Overpass 即時探索</button>
+          </div>
+
+          <div id="index-panel-local">
           <div class="search-box-wrap">
             <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="11" cy="11" r="8"></circle>
@@ -278,6 +306,16 @@
                 <option value="content" selected>有內容條目（預設）</option>
                 <option value="curated">史志考據（54 處）</option>
                 <option value="gazetteer">地政總署官方總錄（2,706 處）</option>
+                <option value="osm_bay">OSM 海灣（466 處）</option>
+                <option value="osm_peak">OSM 山峰（989 處）</option>
+                <option value="osm_cape">OSM 海角／咀（330 處）</option>
+                <option value="osm_island">OSM 島嶼與礁洲（294 處）</option>
+                <option value="osm_saddle">OSM 山坳（209 處）</option>
+                <option value="osm_rock">OSM 奇石與崖壁（271 處）</option>
+                <option value="osm_cave">OSM 洞穴（123 處）</option>
+                <option value="osm_waterfall">OSM 瀑布（83 處）</option>
+                <option value="osm_beach">OSM 沙灘（80 處）</option>
+                <option value="osm_historic">OSM 民間歷史遺跡（553 處）</option>
                 <option value="monument">法定古蹟（174 處）</option>
                 <option value="heritage_trail">古蹟辦文物徑（126 站）</option>
                 <option value="archaeological">考古研究地點（227 處）</option>
@@ -292,6 +330,24 @@
                 <option value="tree_walk">樹木研習徑解說牌（212 處）</option>
                 <option value="custom">個人自訂條目</option>
                 <option value="all">全部已載入條目</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>粵語地名通名</span>
+              <select id="filter-generic">
+                <option value="all">全部粵語通名</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>命名成因（饒玖才）</span>
+              <select id="filter-etymology">
+                <option value="all">全部命名成因（饒玖才）</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span>《香港志》脈絡</span>
+              <select id="filter-chronicle">
+                <option value="all">全部《香港志》脈絡</option>
               </select>
             </label>
             <label class="filter-field">
@@ -346,6 +402,59 @@
           </div>
 
           <div id="index-results" class="index-results" role="list"></div>
+          </div>
+
+          <!-- Live OpenStreetMap Overpass Explorer Panel -->
+          <div id="index-panel-overpass" class="hidden">
+            <div class="archive-card">
+              <h3>香港常用 OSM 主題一鍵查詢</h3>
+              <p class="card-desc">直接透過 OpenStreetMap Overpass API 查詢全港開源地貌與民間俗稱；結果自動快取於本機，並支援整批標示地圖及匯出 CSV／GeoJSON。</p>
+              <div class="op-preset-grid">
+                <button class="chip-btn" type="button" data-overpass-preset="bay">海灣 (bay)</button>
+                <button class="chip-btn" type="button" data-overpass-preset="beach">沙灘 (beach)</button>
+                <button class="chip-btn" type="button" data-overpass-preset="peak">山峰 (peak)</button>
+                <button class="chip-btn" type="button" data-overpass-preset="waterfall">瀑布 (waterfall)</button>
+                <button class="chip-btn" type="button" data-overpass-preset="cape">海角 (cape)</button>
+                <button class="chip-btn" type="button" data-overpass-preset="cave">洞穴 (cave)</button>
+                <button class="chip-btn" type="button" data-overpass-preset="boundary_stone">歷史界石</button>
+                <button class="chip-btn" type="button" data-overpass-preset="ruins_fort">遺跡／砲台</button>
+                <button class="chip-btn" type="button" data-overpass-preset="lighthouse">燈塔</button>
+                <button class="chip-btn" type="button" data-overpass-preset="temple">傳統廟宇</button>
+              </div>
+
+              <div class="op-toolbar">
+                <input id="op-tag-input" type="text" class="op-input" placeholder="輸入 OSM 標籤（例：natural=bay 或 historic=well）" autocomplete="off" />
+                <button id="btn-run-overpass" class="btn-primary btn-sm" type="button">即時查詢</button>
+              </div>
+
+              <div class="op-filter-row">
+                <input id="op-name-filter" type="search" class="op-input" placeholder="在查詢結果中篩選中英文名稱或標籤…" autocomplete="off" />
+                <label class="op-check"><input id="op-named-only" type="checkbox" checked /><span>隱藏無名點</span></label>
+              </div>
+
+              <details class="layer-group-details" style="margin-top:8px;">
+                <summary>進階：檢視或自訂 Overpass QL 語句</summary>
+                <div style="padding:8px;">
+                  <textarea id="op-ql-editor" class="op-ql-editor" rows="6" placeholder="[out:json][timeout:25];&#10;area[&quot;ISO3166-2&quot;=&quot;CN-HK&quot;]-&gt;.hk;&#10;(nwr[&quot;natural&quot;=&quot;bay&quot;](area.hk););&#10;out center tags;"></textarea>
+                </div>
+              </details>
+
+              <div id="op-cache-list" class="op-cache-chips"></div>
+
+              <div class="op-export-bar">
+                <button id="btn-op-show-map" class="btn-primary btn-sm" type="button" disabled>於地圖顯示全部</button>
+                <button id="btn-op-export-csv" class="btn-secondary btn-sm" type="button" disabled>匯出 CSV</button>
+                <button id="btn-op-export-geojson" class="btn-secondary btn-sm" type="button" disabled>匯出 GeoJSON</button>
+              </div>
+
+              <p id="op-result-meta" class="helper-note" role="status">請點選上方香港預設或輸入 OSM 標籤（如 natural=bay）開始探索。</p>
+              <p class="op-odbl-note">資料來源：© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors (ODbL)</a>，經 Overpass API 查詢。</p>
+            </div>
+
+            <div id="op-results-list" class="index-results" role="list">
+              <div class="empty-state">可查詢任何香港 OpenStreetMap 標籤，結果支援整批顯示於地圖、匯出 CSV／GeoJSON，或一鍵收錄進《港名誌》。</div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -440,9 +549,9 @@
 
           <div class="archive-card">
             <h3>離線探索資料包（行山／離島備用）</h3>
-            <p class="card-desc">歷史文物與山野郊遊資料包平時按需懶載入；出發遠足或到郊區前，可一鍵將全部 7 個官方分檔（約 1.4 MB）預先快取至本機，離線亦可即時查閱遠足徑、標距柱、加水站及古蹟檔案。</p>
+            <p class="card-desc">歷史文物、山野郊遊與 OpenStreetMap 民間地貌資料包平時按需懶載入；出發遠足或到郊區前，可一鍵將全部 9 個資料包（約 1.8 MB）預先快取至本機，離線亦可即時查閱。</p>
             <div class="archive-btn-stack">
-              <button id="btn-preload-packs" class="btn-secondary" type="button">一鍵預載全部 7 個離線探索資料包</button>
+              <button id="btn-preload-packs" class="btn-secondary" type="button">一鍵預載全部 9 個離線探索資料包</button>
             </div>
             <p id="preload-status" class="helper-note" role="status"></p>
           </div>
@@ -450,10 +559,10 @@
           <div class="archive-card">
             <h3>資料出處聲明與離線狀態</h3>
             <ul class="about-list">
-              <li><strong>內置資料規模</strong>：全港十八區 54 處深度史志考據、2,706 處地政總署《地理名稱》總錄，並透過 7 個按需分檔整合共 24 個香港特區政府開放數據集（涵蓋法定古蹟、文物徑、考古地點、1,182 處已評級歷史建築、738 棵古樹名木、696 個鄉村範圍、36 個歷史區界、168 條遠足徑、地質公園路線、露營場地、觀景台與 1,622 項郊野補給設施）。</li>
-              <li><strong>地圖與歷史舊圖版權</strong>：香港官方地圖、航拍底圖、14 套 1889–1970 歷史舊地圖疊加及《地理名稱》總錄由地政總署 CSDI 提供；文物及山野開放數據分別來自古物古蹟辦事處（AMO）、發展局（DEVB）、文體旅局（CSTB）、民政事務總署（HAD）及漁農自然護理署（AFCD）經 <code>data.gov.hk</code> 與 CSDI 發布；後備底圖由 OpenStreetMap 貢獻者提供。</li>
-              <li><strong>iPhone 主畫面安裝</strong>：於 Safari 點擊「分享」→「加入主畫面」即可以獨立全屏模式運作並離線查閱全部考據、官方總錄與已預載之探索資料包。</li>
-              <li><strong>版本與快取</strong>：<span id="app-cache-ver">v4（hklocname-v4）</span></li>
+              <li><strong>內置資料規模</strong>：全港十八區 54 處深度史志考據、2,706 處地政總署《地理名稱》總錄，並透過 9 個按需分檔整合 24 個香港特區政府開放數據集（5,503 筆文物／鄉村／山野記錄）及 2 個 OpenStreetMap 民間自然與歷史遺跡資料包（3,398 筆，含 466 處海灣、989 座山峰及 553 處民間遺跡）。</li>
+              <li><strong>地名學分類參考</strong>：命名成因十二大類與粵語地名通名結構參考饒玖才《香港地名探索》（1998）及《香港的地名與地方歷史》（2011–2012）；歷朝建置與地區社區脈絡參考香港地方志中心編纂《香港志：自然・建置與地區概況 人口》（中華書局，2023）。</li>
+              <li><strong>地圖與開源數據版權</strong>：香港官方地圖、航拍底圖、14 套 1889–1970 歷史舊地圖及《地理名稱》總錄由地政總署 CSDI 提供；文物與山野數據來自 AMO、DEVB、CSTB、HAD 及 AFCD（經 <code>data.gov.hk</code>／CSDI）；OSM 民間地貌與 Overpass 探索數據版權屬 <strong>© OpenStreetMap contributors</strong>，依 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL</a> 授權發布。</li>
+              <li><strong>版本與快取</strong>：<span id="app-cache-ver">v5（hklocname-v5）</span></li>
             </ul>
           </div>
         </div>
@@ -562,6 +671,20 @@
               <option value="開埠初期（1841–1900）">開埠初期（1841–1900）</option>
               <option value="二十世紀前中期">二十世紀前中期</option>
               <option value="戰後至今">戰後至今</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="form-field">
+            <span>命名成因（饒玖才十二類）</span>
+            <select id="cp-etymology">
+              <option value="">未分類（選填）</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>《香港志》建置脈絡</span>
+            <select id="cp-chronicle">
+              <option value="">未分類（選填）</option>
             </select>
           </label>
         </div>

@@ -83,6 +83,7 @@ export class HKMapController {
     this.gazetteerLayer = window.L.layerGroup();
     this.overlayVectorLayer = window.L.layerGroup();
     this.overlayPointsLayer = window.L.layerGroup();
+    this.overpassLayer = window.L.layerGroup();
 
     this.emptyGazetteerPlaces = [];
     this.showEmptyGazetteer = false;
@@ -110,6 +111,7 @@ export class HKMapController {
     this.overlayVectorLayer.addTo(this.map);
     this.gazetteerLayer.addTo(this.map);
     this.overlayPointsLayer.addTo(this.map);
+    this.overpassLayer.addTo(this.map);
 
     this.map.on('click', (evt) => {
       if (this.pickMode && this.onPickCoord) {
@@ -544,6 +546,85 @@ export class HKMapController {
         dot.addTo(this.overlayPointsLayer);
       }
     }
+  }
+
+  setOverpassResults(items, { onAdopt } = {}) {
+    this.overpassLayer.clearLayers();
+    if (!items || !items.length) return;
+    const L = window.L;
+    const coords = [];
+
+    for (const item of items) {
+      coords.push([item.lat, item.lng]);
+      const dot = L.circleMarker([item.lat, item.lng], {
+        renderer: this.canvasRenderer,
+        radius: 6,
+        color: '#FFFFFF',
+        weight: 1.6,
+        fillColor: '#7C3AED',
+        fillOpacity: 0.9
+      });
+
+      dot.bindTooltip(item.name_zh, { direction: 'top', offset: [0, -4] });
+      dot.on('click', () => {
+        if (this.pickMode) return;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = `
+          <strong>${escapeHtml(item.name_zh)}</strong>
+          ${item.name_en ? `<br/><small>${escapeHtml(item.name_en)}</small>` : ''}
+          ${item.aliases?.length ? `<br/><small>別稱：${escapeHtml(item.aliases.join('、'))}</small>` : ''}
+          ${item.tagsSummary ? `<br/><small>${escapeHtml(item.tagsSummary)}</small>` : ''}
+          <br/><small><a href="${escapeHtml(item.osmUrl)}" target="_blank" rel="noopener noreferrer">OSM 原址 ↗</a> · © OpenStreetMap (ODbL)</small>
+        `;
+        if (onAdopt) {
+          const btnWrap = document.createElement('div');
+          btnWrap.style.marginTop = '6px';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn-primary btn-sm';
+          btn.textContent = '＋ 收錄進《港名誌》';
+          btn.addEventListener('click', () => {
+            dot.closePopup();
+            onAdopt(item);
+          });
+          btnWrap.appendChild(btn);
+          wrap.appendChild(btnWrap);
+        }
+        dot.bindPopup(wrap).openPopup();
+      });
+      dot.addTo(this.overpassLayer);
+    }
+
+    if (coords.length === 1) {
+      this.map.flyTo(coords[0], 15, { duration: 0.6 });
+    } else if (coords.length > 1) {
+      this.map.fitBounds(L.latLngBounds(coords), { padding: [36, 36], maxZoom: 15 });
+    }
+  }
+
+  clearOverpassResults() {
+    this.overpassLayer.clearLayers();
+  }
+
+  flyToCoord(lat, lng, label = '', zoom = 15) {
+    if (this.focusPlaceMarker) {
+      this.map.removeLayer(this.focusPlaceMarker);
+      this.focusPlaceMarker = null;
+    }
+    const L = window.L;
+    const icon = L.divIcon({
+      className: 'hk-pin-wrapper',
+      html: `
+        <div class="hk-pin overpass-focus">
+          <div class="hk-pin-dot"></div>
+          <span class="hk-pin-label">${escapeHtml(label || 'OSM 定位')}</span>
+        </div>
+      `,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0]
+    });
+    this.focusPlaceMarker = L.marker([lat, lng], { icon, title: label }).addTo(this.map);
+    this.map.flyTo([lat, lng], zoom, { duration: 0.65 });
   }
 
   updateUserLocation(lat, lng, accuracy = 40, panTo = false) {

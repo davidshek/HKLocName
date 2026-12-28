@@ -3,7 +3,7 @@
    IMPORTANT (iphone-app-pwa.md Rule #3): Increment CACHE_NAME on every update!
    ========================================================================== */
 
-const CACHE_NAME = 'hklocname-v4';
+const CACHE_NAME = 'hklocname-v5';
 const TILE_CACHE_NAME = 'hklocname-tiles-v1';
 const MAX_TILE_ENTRIES = 360;
 
@@ -27,6 +27,7 @@ const APP_SHELL_ASSETS = [
   './js/geo-utils.js',
   './js/index-view.js',
   './js/map.js',
+  './js/overpass.js',
   './js/packs.js',
   './js/photo-utils.js',
   './data/places.json',

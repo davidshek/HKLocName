@@ -36,6 +36,14 @@ export function renderDossier({
     .map((c) => `<span class="tag-pill">${escapeHtml(c)}</span>`)
     .join('');
 
+  const etymologyBadges = (place.etymology_classes || [])
+    .map((c) => `<span class="tag-pill tag-etymology">${escapeHtml(c)}</span>`)
+    .join('');
+
+  const chronicleBadge = place.chronicle_context
+    ? `<span class="tag-pill tag-chronicle">${escapeHtml(place.chronicle_context)}</span>`
+    : '';
+
   const officialGeoBadge = place.place_class
     ? `<span class="tag-pill tag-geo-${escapeHtml(place.place_class.toLowerCase())}">${escapeHtml(labelForGeoClass(place.place_class))} · ${escapeHtml(labelForGeoType(place.place_type))}</span>`
     : '';
@@ -242,7 +250,7 @@ export function renderDossier({
         ${geoIdBadge}
       </div>
       ${altNamesHtml}
-      ${categoryBadges ? `<div class="place-row-tags" style="margin-top:8px;">${categoryBadges}</div>` : ''}
+      ${etymologyBadges || chronicleBadge || categoryBadges ? `<div class="place-row-tags" style="margin-top:8px;">${etymologyBadges}${chronicleBadge}${categoryBadges}</div>` : ''}
       <div class="dossier-action-bar">
         <button id="btn-dossier-checkin" class="${record?.explored ? 'btn-secondary' : 'btn-primary'} btn-sm" type="button">
           ${escapeHtml(checkInLabel)}

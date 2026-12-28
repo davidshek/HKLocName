@@ -63,7 +63,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "水坑口歷史地點與早期填海變遷說明。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名",
+        "歷史地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "hk-hollywood-road",
@@ -129,7 +134,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "荷李活道沿線歷史建築年代與保育背景。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "歷史地名",
+        "物產地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "hk-kennedy-town",
@@ -191,7 +201,11 @@
           "url": "https://www.hkmemory.hk/",
           "note": "收錄堅彌地城海旁與西區歷史風貌資料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "歷史地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "hk-wan-chai",
@@ -251,7 +265,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "洪聖廟建於昔日海灣岸畔之建築史證。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名",
+        "示位地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "hk-causeway-bay",
@@ -311,7 +330,12 @@
           "url": "https://www.hkmemory.hk/",
           "note": "收錄舊銅鑼灣海灣及避風塘歷史檔案。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名",
+        "用途地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "hk-happy-valley",
@@ -373,7 +397,12 @@
           "url": "https://www.hkmemory.hk/",
           "note": "1846年首場賽馬及黃泥涌谷地變遷資料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "用途地名",
+        "說明地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "hk-shau-kei-wan",
@@ -436,7 +465,11 @@
           "url": "https://www.hkmemory.hk/",
           "note": "收錄筲箕灣避風塘、愛秩序灣填海及漁民記憶。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "hk-quarry-bay",
@@ -497,7 +530,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "記錄林邊屋（紅屋）及太古相關歷史建築。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "物產地名",
+        "用途地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "hk-chai-wan",
@@ -558,7 +596,12 @@
           "url": "https://www.hk.history.museum/",
           "note": "介紹清代柴灣客家聚落及周邊地名變遷。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "物產地名",
+        "用途地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "hk-aberdeen",
@@ -626,7 +669,12 @@
           "url": "https://www.hkmemory.hk/",
           "note": "收錄香港仔漁業與舊圍歷史資料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名",
+        "歷史地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "hk-ap-lei-chau",
@@ -687,7 +735,12 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "分析鴨脷洲與「香港」早期專名關聯。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名",
+        "祈願地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "hk-stanley",
@@ -753,7 +806,12 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "載錄《粵大記》赤柱記載與開埠初期人口概況。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "物產地名",
+        "歷史地名"
+      ],
+      "chronicle_context": "歷朝建置與海防"
     },
     {
       "id": "kl-yau-ma-tei",
@@ -813,7 +871,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "見證油麻地漁民信仰與昔日海濱位置。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "用途地名",
+        "物產地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "kl-tsim-sha-tsui",
@@ -876,7 +939,12 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "核對《粵大記》與《新安縣志》尖沙嘴／尖沙頭文獻。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名",
+        "說明地名"
+      ],
+      "chronicle_context": "歷朝建置與海防"
     },
     {
       "id": "kl-mong-kok",
@@ -939,7 +1007,12 @@
           "url": "https://www.hkmemory.hk/",
           "note": "旺角由菜園轉為繁華市區之口述及檔案資料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "物產地名",
+        "祈願地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "kl-sham-shui-po",
@@ -1000,7 +1073,12 @@
           "url": "https://www.hkmemory.hk/",
           "note": "記錄深水埗由清末漁村轉為工商業社區之歷程。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名",
+        "用途地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "kl-lai-chi-kok",
@@ -1062,7 +1140,12 @@
           "url": "https://www.hkmemory.hk/",
           "note": "詳載荔枝角歷史建築群與荔園集體回憶。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名",
+        "其他地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "kl-apliu-street",
@@ -1123,7 +1206,11 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "對照深水埗填海規劃與 1927 年街名確立史實。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "用途地名"
+      ],
+      "chronicle_context": "近代新市鎮與十八區演變"
     },
     {
       "id": "kl-kowloon-city",
@@ -1185,7 +1272,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "1847年建城史實與寨城遺蹟考古保育報告。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "風水地名",
+        "歷史地名"
+      ],
+      "chronicle_context": "歷朝建置與海防"
     },
     {
       "id": "kl-hung-hom",
@@ -1246,7 +1338,11 @@
           "url": "https://www.hkpl.gov.hk/",
           "note": "〈都里〉「赤磡」村落原典記載。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名"
+      ],
+      "chronicle_context": "開埠市區與維多利亞城演變"
     },
     {
       "id": "kl-ho-man-tin",
@@ -1305,7 +1401,12 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "詳述 1901 年《九龍規劃圖》原址與戰後何文田地域東移現象。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "族性地名",
+        "其他地名"
+      ],
+      "chronicle_context": "近代新市鎮與十八區演變"
     },
     {
       "id": "kl-wong-tai-sin",
@@ -1367,7 +1468,11 @@
           "url": "https://www.hkmemory.hk/",
           "note": "收錄竹園舊村與黃大仙社區轉型檔案。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "宗教地名"
+      ],
+      "chronicle_context": "近代新市鎮與十八區演變"
     },
     {
       "id": "kl-diamond-hill",
@@ -1427,7 +1532,12 @@
           "url": "https://www.hkmemory.hk/",
           "note": "記錄大磡村片場與戰後社區風貌。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "用途地名",
+        "其他地名"
+      ],
+      "chronicle_context": "近代新市鎮與十八區演變"
     },
     {
       "id": "kl-tsz-wan-shan",
@@ -1487,7 +1597,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "黃大仙區歷史建築及民間信仰背景資料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "宗教地名",
+        "祈願地名"
+      ],
+      "chronicle_context": "近代新市鎮與十八區演變"
     },
     {
       "id": "kl-kwun-tong",
@@ -1550,7 +1665,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "香港最早有確切紀年之石刻，直接見證官富場鹽官制度。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "用途地名",
+        "祈願地名"
+      ],
+      "chronicle_context": "近代新市鎮與十八區演變"
     },
     {
       "id": "kl-lei-yue-mun",
@@ -1611,7 +1731,11 @@
           "url": "https://www.amo.gov.hk/",
           "note": "鯉魚門海濱傳統廟宇與軍事炮台歷史。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名"
+      ],
+      "chronicle_context": "歷朝建置與海防"
     },
     {
       "id": "kl-cha-kwo-ling",
@@ -1677,7 +1801,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "見證茶果嶺清代至民國鄉村建築遺存。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名",
+        "物產地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-kwai-chung",
@@ -1744,7 +1873,12 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "葵涌海澳、荃灣四約及貨櫃碼頭發展脈絡。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "物產地名",
+        "說明地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-tsing-yi",
@@ -1811,7 +1945,12 @@
           "url": "https://www.hkpl.gov.hk/",
           "note": "官富司管轄村莊「青衣」記載。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "物產地名",
+        "其他地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-gin-drinkers-bay",
@@ -1873,7 +2012,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "醉酒灣防線軍事碉堡體系與保育資料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "歷史地名",
+        "其他地名"
+      ],
+      "chronicle_context": "近代新市鎮與十八區演變"
     },
     {
       "id": "nt-tsuen-wan",
@@ -1936,7 +2080,12 @@
           "url": "https://www.hk.history.museum/",
           "note": "1786年三棟屋客家圍村與荃灣衛星城市發展史。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名",
+        "祈願地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-sham-tseng",
@@ -1991,7 +2140,11 @@
           "url": "https://www.cache.org.hk/",
           "note": "記載深井地形得名由來、清快塘傅氏源流及潮客民俗。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-ma-wan",
@@ -2059,7 +2212,12 @@
           "url": "https://www.cuhk.edu.hk/",
           "note": "距今約四千年史前聚落與先民體質人類學研究。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名",
+        "宗教地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-tuen-mun",
@@ -2114,7 +2272,12 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "援引《新唐書·地理志》、韓愈詩及 1973 年屯門新市鎮定名史。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "歷史地名",
+        "用途地名"
+      ],
+      "chronicle_context": "歷朝建置與海防"
     },
     {
       "id": "nt-castle-peak",
@@ -2176,7 +2339,12 @@
           "url": "https://www.hkpl.gov.hk/",
           "note": "收錄蔣之奇《杯渡山詩並序》與瑞應山記載。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "宗教地名",
+        "掌故地名"
+      ],
+      "chronicle_context": "歷朝建置與海防"
     },
     {
       "id": "nt-so-kwun-wat",
@@ -2237,7 +2405,12 @@
           "url": "https://www.info.gov.hk/",
           "note": "公布 2000 年掃管笏搶救考古成果與歷史斷代。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "物產地名",
+        "說明地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-yuen-long",
@@ -2300,7 +2473,11 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "梳理圓蓢地形語源及新舊墟市變遷。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-ping-shan",
@@ -2360,7 +2537,12 @@
           "url": "https://www.hk.history.museum/",
           "note": "介紹屏山「三圍六村」宗族結構與傳統禮俗。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名",
+        "風水地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-kam-tin",
@@ -2423,7 +2605,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "見證錦田鄧氏書院教育與圍村文化。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "族性地名",
+        "祈願地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-sheung-shui",
@@ -2484,7 +2671,11 @@
           "url": "https://www.hkpl.gov.hk/",
           "note": "收錄上水村及雙魚市早期記載。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "示位地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-fanling",
@@ -2545,7 +2736,11 @@
           "url": "https://www.amo.gov.hk/",
           "note": "見證粉嶺龍躍頭鄧氏南宋以來歷史文化。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-sha-tau-kok",
@@ -2612,7 +2807,12 @@
           "url": "https://www.stkstoryhouse.hk/",
           "note": "系統整理沙頭角十約、客家民俗與中英街變遷。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名",
+        "掌故地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-tai-po",
@@ -2680,7 +2880,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "大埔成為早期新界行政與鐵路中心之建築史證。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "用途地名",
+        "物產地名"
+      ],
+      "chronicle_context": "歷朝建置與海防"
     },
     {
       "id": "nt-lam-tsuen",
@@ -2742,7 +2947,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "乾隆年間天后廟建築史及林村鄉俗背景。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名",
+        "族性地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-wun-yiu",
@@ -2804,7 +3014,12 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "梳理文謝二氏創窰至馬氏全盛之完整歷史脈絡。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "用途地名",
+        "物產地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-sha-tin",
@@ -2861,7 +3076,12 @@
           "url": "https://www.hkchronicles.org.hk/",
           "note": "對照明代《粵大記》、嘉慶《新安縣志》與 1866 年《新安縣全圖》。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名",
+        "物產地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-tai-wai",
@@ -2922,7 +3142,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "積存圍圍門（二級歷史建築）建築結構與歷史價值說明。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "用途地名",
+        "祈願地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-ma-on-shan",
@@ -2982,7 +3207,12 @@
           "url": "https://www.hkpl.gov.hk/",
           "note": "「馬鞍山在縣東八十里，枕東洋，形如馬鞍」原文出處。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名",
+        "物產地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-sai-kung",
@@ -3043,7 +3273,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "西貢區法定古蹟與史前至宋代文物資料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "掌故地名",
+        "歷史地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "nt-tseung-kwan-o",
@@ -3109,7 +3344,12 @@
           "url": "https://library.hkust.edu.hk/",
           "note": "收錄坑口及將軍澳新市鎮發展前之鄉村史料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "歷史地名",
+        "說明地名"
+      ],
+      "chronicle_context": "歷朝建置與海防"
     },
     {
       "id": "nt-tiu-keng-leng",
@@ -3173,7 +3413,12 @@
           "url": "https://www.hkmemory.hk/",
           "note": "收錄昔日調景嶺社群學校、生活與地景變遷史料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "掌故地名",
+        "祈願地名"
+      ],
+      "chronicle_context": "近代新市鎮與十八區演變"
     },
     {
       "id": "is-tai-o",
@@ -3234,7 +3479,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "康熙三十八年古廟與 1902 年警署建築史實。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "說明地名",
+        "物產地名"
+      ],
+      "chronicle_context": "歷朝建置與海防"
     },
     {
       "id": "is-cheung-chau",
@@ -3295,7 +3545,11 @@
           "url": "https://www.amo.gov.hk/",
           "note": "長洲青銅時代石刻與清乾隆北帝廟建築史料。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     },
     {
       "id": "is-lamma-island",
@@ -3357,7 +3611,12 @@
           "url": "https://www.amo.gov.hk/",
           "note": "介紹南丫島作為香港史前考古發源地及出土牙璋珍貴文物。"
         }
-      ]
+      ],
+      "etymology_classes": [
+        "肖形地名",
+        "示位地名"
+      ],
+      "chronicle_context": "古代鄉里與傳統產業社區"
     }
   ]
 }

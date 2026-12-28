@@ -230,6 +230,18 @@
   box-shadow: var(--shadow-soft);
 }
 
+.overpass-map-banner {
+  background: #5B21B6;
+}
+
+.banner-ellipsis {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* --- Main Viewport Container --- */
 .main-content {
   position: relative;

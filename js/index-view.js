@@ -3,16 +3,20 @@
    ========================================================================== */
 
 import {
+  CANTONESE_GENERICS,
   ERA_ORDER,
+  HK_CHRONICLES_CONTEXTS,
   HK_DISTRICTS,
   LANDSD_CLASSES,
   LANDSD_TYPES,
+  RAO_ETYMOLOGY_CLASSES,
   escapeHtml,
   formatDistance,
   hasPlaceContent,
   haversineMeters,
   labelForGeoClass,
-  labelForGeoType
+  labelForGeoType,
+  matchCantoneseGeneric
 } from './geo-utils.js';
 
 const PAGE_SIZE = 60;
@@ -64,6 +68,33 @@ export function populateIndexFilters(allPlaces) {
     (d) => `<option value="${escapeHtml(d.district)}">${escapeHtml(d.region)} · ${escapeHtml(d.district)}</option>`
   ).join('')}`;
   distSel.value = keepDist;
+
+  const genSel = document.getElementById('filter-generic');
+  if (genSel) {
+    const keepGen = genSel.value || 'all';
+    genSel.innerHTML = `<option value="all">全部粵語通名</option>${Object.entries(CANTONESE_GENERICS)
+      .map(([k, meta]) => `<option value="${escapeHtml(k)}">${escapeHtml(meta.label)}</option>`)
+      .join('')}`;
+    genSel.value = keepGen;
+  }
+
+  const etymSel = document.getElementById('filter-etymology');
+  if (etymSel) {
+    const keepEtym = etymSel.value || 'all';
+    etymSel.innerHTML = `<option value="all">全部命名成因（饒玖才）</option>${RAO_ETYMOLOGY_CLASSES.map(
+      (c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.id)}</option>`
+    ).join('')}`;
+    etymSel.value = keepEtym;
+  }
+
+  const chrSel = document.getElementById('filter-chronicle');
+  if (chrSel) {
+    const keepChr = chrSel.value || 'all';
+    chrSel.innerHTML = `<option value="all">全部《香港志》脈絡</option>${HK_CHRONICLES_CONTEXTS.map(
+      (c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`
+    ).join('')}`;
+    chrSel.value = keepChr;
+  }
 }
 
 export function populateGeoTypeOptions(allPlaces, selectedClass) {
@@ -115,7 +146,7 @@ function matchFullText(place, record, query) {
     ['別名', (place.alt_names || []).join('、')],
     ['GEO_ID', place.geo_name_id],
     ['粵拼', place.jyutping],
-    ['分類', `${labelForGeoClass(place.place_class)} ${labelForGeoType(place.place_type)} ${(place.categories || []).join(' ')}`],
+    ['分類', `${labelForGeoClass(place.place_class)} ${labelForGeoType(place.place_type)} ${(place.categories || []).join(' ')} ${(place.etymology_classes || []).join(' ')} ${place.chronicle_context || ''}`],
     ['地區', `${place.region} ${place.district}`],
     ['提要', place.summary],
     ['檔案正文', place.origin_story],
@@ -143,6 +174,9 @@ export function renderIndexView({
 }) {
   const query = document.getElementById('index-search').value.trim();
   const tier = document.getElementById('filter-tier').value;
+  const generic = document.getElementById('filter-generic')?.value || 'all';
+  const etymology = document.getElementById('filter-etymology')?.value || 'all';
+  const chronicle = document.getElementById('filter-chronicle')?.value || 'all';
   const geoClass = document.getElementById('filter-geo-class').value;
   const geoType = document.getElementById('filter-geo-type').value;
   const district = document.getElementById('filter-district').value;
@@ -162,6 +196,9 @@ export function renderIndexView({
     const rec = recordsMap.get(place.id);
     const hasContent = hasPlaceContent(place, rec, photoPlaceIds);
 
+    if (generic !== 'all' && !matchCantoneseGeneric(place, generic)) continue;
+    if (etymology !== 'all' && !(place.etymology_classes || []).includes(etymology)) continue;
+    if (chronicle !== 'all' && place.chronicle_context !== chronicle) continue;
     if (geoClass !== 'all' && place.place_class !== geoClass) continue;
     if (geoType !== 'all' && place.place_type !== geoType) continue;
     if (district !== 'all' && place.district !== district) continue;
@@ -177,12 +214,13 @@ export function renderIndexView({
     const match = matchFullText(place, rec, query);
     if (!match.matched) continue;
 
+    // Auto-expand across all loaded gazetteer/OSM places when filtering by Cantonese generic suffix
     let tierPass = true;
-    if (tier === 'content') tierPass = hasContent;
+    if (tier === 'content' && generic === 'all') tierPass = hasContent;
     else if (tier === 'curated') tierPass = place.tier === 'curated';
     else if (tier === 'gazetteer') tierPass = Boolean(place.geo_name_id);
     else if (tier === 'custom') tierPass = Boolean(place.isCustom);
-    else if (tier !== 'all') tierPass = place.tier === tier;
+    else if (tier !== 'all' && !(tier === 'content' && generic !== 'all')) tierPass = place.tier === tier;
 
     if (!tierPass) {
       if (tier === 'content' && query && place.tier === 'gazetteer') {
@@ -271,6 +309,8 @@ export function renderIndexView({
             <p class="place-row-summary">${escapeHtml(place.summary)}</p>
             <div class="place-row-tags">
               ${geoPill}
+              ${(place.etymology_classes || []).map((ec) => `<span class="tag-pill tag-etymology">${escapeHtml(ec)}</span>`).join('')}
+              ${place.chronicle_context ? `<span class="tag-pill tag-chronicle">${escapeHtml(place.chronicle_context)}</span>` : ''}
               ${place.tier !== 'gazetteer' && place.era ? `<span class="tag-pill tag-era">${escapeHtml(place.era)}</span>` : ''}
               ${place.isCustom ? `<span class="tag-pill tag-custom">自訂</span>` : ''}
               ${rec?.gpsVerified ? `<span class="tag-pill tag-explored">GPS 踏足</span>` : rec?.explored ? `<span class="tag-pill tag-explored">已收錄</span>` : ''}

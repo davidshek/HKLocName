@@ -3,7 +3,9 @@
    ========================================================================== */
 
 import {
+  HK_CHRONICLES_CONTEXTS,
   HK_DISTRICTS,
+  RAO_ETYMOLOGY_CLASSES,
   escapeHtml,
   formatDistance,
   hasPlaceContent,
@@ -45,8 +47,17 @@ import {
   SCENARIO_PRESETS,
   TIER_TO_PACK
 } from './packs.js';
+import {
+  OVERPASS_PRESETS,
+  buildOverpassCsv,
+  buildOverpassGeoJson,
+  buildPresetQL,
+  getOverpassCacheList,
+  osmItemToCustomPlaceDraft,
+  runOverpassQuery
+} from './overpass.js';
 
-const APP_VERSION = 'v4';
+const APP_VERSION = 'v5';
 const APP_CACHE_DISPLAY = `hklocname-${APP_VERSION}`;
 
 const state = {
@@ -61,9 +72,13 @@ const state = {
   photoPlaceIds: new Set(),
   userCoords: null,
   activeTab: 'map',
+  indexSubtab: 'local',
   nearbyFilter: 'content',
   nearbyState: 'peek',
   fieldSubtab: 'timeline',
+  overpassItems: [],
+  overpassLabel: '',
+  overpassLimit: 60,
   activeDossierId: null,
   themePref: 'system',
   mapLayer: 'archival',
@@ -591,6 +606,22 @@ function populateCustomDistrictSelect() {
   sel.innerHTML = HK_DISTRICTS.map(
     (d) => `<option value="${escapeHtml(d.district)}">${escapeHtml(d.region)} · ${escapeHtml(d.district)}</option>`
   ).join('');
+
+  const etymSel = document.getElementById('cp-etymology');
+  if (etymSel) {
+    etymSel.innerHTML =
+      `<option value="">未分類（選填）</option>` +
+      RAO_ETYMOLOGY_CLASSES.map(
+        (c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.id)}（${escapeHtml(c.desc.slice(0, 12))}…）</option>`
+      ).join('');
+  }
+
+  const chrSel = document.getElementById('cp-chronicle');
+  if (chrSel) {
+    chrSel.innerHTML =
+      `<option value="">未分類（選填）</option>` +
+      HK_CHRONICLES_CONTEXTS.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  }
 }
 
 function populateHistoricalMapSelect() {
@@ -612,14 +643,16 @@ function openCustomPlaceModal(existingPlace = null, presetCoords = null) {
   const titleEl = document.getElementById('custom-modal-title');
 
   if (existingPlace) {
-    titleEl.textContent = '編輯自訂香港地名';
-    document.getElementById('cp-id').value = existingPlace.id;
+    titleEl.textContent = existingPlace.id ? '編輯自訂香港地名' : '收錄地名至《港名誌》';
+    document.getElementById('cp-id').value = existingPlace.id || '';
     document.getElementById('cp-name-zh').value = existingPlace.name_zh || '';
     document.getElementById('cp-name-en').value = existingPlace.name_en || '';
     document.getElementById('cp-alt-names').value = (existingPlace.alt_names || []).join('、');
     document.getElementById('cp-jyutping').value = existingPlace.jyutping || '';
     document.getElementById('cp-district').value = existingPlace.district || '中西區';
     document.getElementById('cp-era').value = existingPlace.era || '清代';
+    document.getElementById('cp-etymology').value = existingPlace.etymology_classes?.[0] || '';
+    document.getElementById('cp-chronicle').value = existingPlace.chronicle_context || '';
     document.getElementById('cp-lat').value = existingPlace.lat;
     document.getElementById('cp-lng').value = existingPlace.lng;
     document.getElementById('cp-categories').value = (existingPlace.categories || []).join(', ');
@@ -629,7 +662,7 @@ function openCustomPlaceModal(existingPlace = null, presetCoords = null) {
     document.getElementById('cp-source-title').value = firstSource.title || '';
     document.getElementById('cp-source-publisher').value = firstSource.publisher || '';
     document.getElementById('cp-source-url').value = firstSource.url || '';
-    delBtn.classList.remove('hidden');
+    delBtn.classList.toggle('hidden', !existingPlace.id);
   } else {
     titleEl.textContent = '新增自訂香港地名';
     document.getElementById('cp-id').value = '';
@@ -751,9 +784,181 @@ function detectUserRecordPacks(recordsMap, photoPlaceIds) {
       needed.add('hiking_trails');
     } else if (id.startsWith('afcd-att-') || id.startsWith('afcd-vp-') || id.startsWith('afcd-camp-') || id.startsWith('afcd-tw-')) {
       needed.add('hiking_spots');
+    } else if (id.startsWith('osm-nat-')) {
+      needed.add('osm_nature');
+    } else if (id.startsWith('osm-hist-')) {
+      needed.add('osm_historic');
     }
   }
   return Array.from(needed);
+}
+
+function getFilteredOverpassItems() {
+  const namedOnly = document.getElementById('op-named-only')?.checked ?? true;
+  const kw = (document.getElementById('op-name-filter')?.value || '').trim().toLowerCase();
+  return state.overpassItems.filter((item) => {
+    if (namedOnly && !item.isNamed) return false;
+    if (!kw) return true;
+    const hay = `${item.name_zh} ${item.name_en} ${(item.aliases || []).join(' ')} ${item.tagsSummary}`.toLowerCase();
+    return hay.includes(kw);
+  });
+}
+
+function showOverpassOnMap(items, label) {
+  if (!items.length) {
+    showToast('目前篩選下冇可標示於地圖嘅項目');
+    return;
+  }
+  mapCtrl.setOverpassResults(items, {
+    onAdopt: (item) => openCustomPlaceModal(osmItemToCustomPlaceDraft(item))
+  });
+  document.getElementById('overpass-map-label').textContent = `Overpass：${label || '自訂查詢'}（${items.length} 處）`;
+  document.getElementById('overpass-map-banner').classList.remove('hidden');
+  switchTab('map');
+  setNearbySheetState('peek');
+  showToast(`已於地圖標示 ${items.length} 處 Overpass 結果`);
+}
+
+function clearOverpassFromMap() {
+  mapCtrl?.clearOverpassResults();
+  document.getElementById('overpass-map-banner').classList.add('hidden');
+}
+
+function renderOverpassResults() {
+  const items = getFilteredOverpassItems();
+  const metaEl = document.getElementById('op-result-meta');
+  const listEl = document.getElementById('op-results-list');
+  const showBtn = document.getElementById('btn-op-show-map');
+  const csvBtn = document.getElementById('btn-op-export-csv');
+  const gjBtn = document.getElementById('btn-op-export-geojson');
+
+  const hasAny = items.length > 0;
+  showBtn.disabled = !hasAny;
+  csvBtn.disabled = !hasAny;
+  gjBtn.disabled = !hasAny;
+
+  if (!state.overpassItems.length) {
+    metaEl.textContent = '請點選上方香港預設或輸入 OSM 標籤（如 natural=bay）開始探索。';
+    listEl.innerHTML = `<div class="empty-state">可查詢任何香港 OpenStreetMap 標籤，結果支援整批顯示於地圖、匯出 CSV／GeoJSON，或一鍵收錄進《港名誌》。</div>`;
+    return;
+  }
+
+  metaEl.textContent = `「${state.overpassLabel || '自訂查詢'}」符合 ${items.length} 處（原始共 ${state.overpassItems.length} 處）`;
+
+  if (!items.length) {
+    listEl.innerHTML = `<div class="empty-state">沒有符合關鍵字篩選嘅項目，請調整名稱過濾或取消「隱藏無名點」。</div>`;
+    return;
+  }
+
+  const slice = items.slice(0, state.overpassLimit);
+  const rem = items.length - slice.length;
+
+  listEl.innerHTML =
+    slice
+      .map(
+        (item) => `
+      <article class="place-row-card" role="listitem">
+        <div class="place-row-main">
+          <div class="place-row-title-line">
+            <h3 class="place-row-title">${escapeHtml(item.name_zh)}</h3>
+            <span class="place-row-en">${escapeHtml(item.name_en || '')}</span>
+          </div>
+          <p class="place-row-summary">${escapeHtml(item.tagsSummary || `${item.osmType}/${item.osmId}`)}${item.aliases?.length ? ` · 別稱：${escapeHtml(item.aliases.join('、'))}` : ''}</p>
+          <div class="place-row-tags">
+            ${item.ele ? `<span class="tag-pill">海拔 ${escapeHtml(item.ele)}m</span>` : ''}
+            <a class="tag-pill" href="${escapeHtml(item.osmUrl)}" target="_blank" rel="noopener noreferrer">OSM ↗</a>
+          </div>
+        </div>
+        <div class="place-row-side">
+          <button type="button" class="chip-btn" data-op-locate="${escapeHtml(item.id)}">定位</button>
+          <button type="button" class="chip-btn chip-accent" data-op-adopt="${escapeHtml(item.id)}">＋ 收錄</button>
+        </div>
+      </article>
+    `
+      )
+      .join('') +
+    (rem > 0
+      ? `<div class="load-more-wrap"><button id="btn-op-load-more" class="btn-secondary" type="button">顯示更多（尚餘 ${rem} 處）</button></div>`
+      : '');
+
+  const byId = new Map(items.map((x) => [x.id, x]));
+  listEl.querySelectorAll('[data-op-locate]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const it = byId.get(btn.dataset.opLocate);
+      if (!it) return;
+      switchTab('map');
+      setNearbySheetState('peek');
+      mapCtrl.flyToCoord(it.lat, it.lng, it.name_zh, 15);
+    });
+  });
+
+  listEl.querySelectorAll('[data-op-adopt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const it = byId.get(btn.dataset.opAdopt);
+      if (!it) return;
+      openCustomPlaceModal(osmItemToCustomPlaceDraft(it));
+    });
+  });
+
+  listEl.querySelector('#btn-op-load-more')?.addEventListener('click', () => {
+    state.overpassLimit += 60;
+    renderOverpassResults();
+  });
+}
+
+async function renderOverpassCacheBar() {
+  const wrap = document.getElementById('op-cache-list');
+  if (!wrap) return;
+  const list = await getOverpassCacheList();
+  if (!list.length) {
+    wrap.innerHTML = '';
+    return;
+  }
+  wrap.innerHTML =
+    `<span class="op-cache-title">最近快取（離線可用）：</span>` +
+    list
+      .map(
+        (c, idx) =>
+          `<button type="button" class="chip-btn" data-op-cache-idx="${idx}">${escapeHtml(c.label)} (${c.count})</button>`
+      )
+      .join('');
+  wrap.querySelectorAll('[data-op-cache-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const entry = list[Number(btn.dataset.opCacheIdx)];
+      if (!entry) return;
+      state.overpassItems = entry.items || [];
+      state.overpassLabel = entry.label;
+      state.overpassLimit = 60;
+      document.getElementById('op-ql-editor').value = entry.ql;
+      renderOverpassResults();
+      showToast(`已載入本機快取「${entry.label}」`);
+    });
+  });
+}
+
+async function executeOverpassSearch({ ql, label, forceRefresh = false }) {
+  const metaEl = document.getElementById('op-result-meta');
+  const runBtn = document.getElementById('btn-run-overpass');
+  runBtn.disabled = true;
+  metaEl.textContent = `正在查詢 Overpass API（${label || '自訂'}）…`;
+  try {
+    const res = await runOverpassQuery(ql, { label, forceRefresh });
+    state.overpassItems = res.items;
+    state.overpassLabel = res.label;
+    state.overpassLimit = 60;
+    renderOverpassResults();
+    await renderOverpassCacheBar();
+    showToast(
+      res.fromCache
+        ? `已從本機快取載入 ${res.items.length} 處（免重複打伺服器）`
+        : `Overpass 查詢完成：共 ${res.items.length} 處`
+    );
+  } catch (err) {
+    metaEl.textContent = `查詢失敗：${err.message}`;
+    showToast(err.message);
+  } finally {
+    runBtn.disabled = false;
+  }
 }
 
 function bindEvents() {
@@ -969,7 +1174,7 @@ function bindEvents() {
     renderIndex();
   });
 
-  ['index-search', 'filter-geo-type', 'filter-district', 'filter-era', 'filter-status', 'index-sort'].forEach(
+  ['index-search', 'filter-generic', 'filter-etymology', 'filter-chronicle', 'filter-geo-type', 'filter-district', 'filter-era', 'filter-status', 'index-sort'].forEach(
     (id) => {
       const el = document.getElementById(id);
       el.addEventListener(id === 'index-search' ? 'input' : 'change', () => {
@@ -982,6 +1187,88 @@ function bindEvents() {
     document.getElementById('index-search').value = '';
     resetIndexPagination();
     renderIndex();
+  });
+
+  // Index subtab switcher (Local Research Index vs Live Overpass Explorer)
+  document.querySelectorAll('[data-index-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.indexSubtab = btn.dataset.indexTab;
+      document.querySelectorAll('[data-index-tab]').forEach((b) =>
+        b.classList.toggle('active', b === btn)
+      );
+      document.getElementById('index-panel-local').classList.toggle('hidden', state.indexSubtab !== 'local');
+      document.getElementById('index-panel-overpass').classList.toggle('hidden', state.indexSubtab !== 'overpass');
+      if (state.indexSubtab === 'overpass') {
+        renderOverpassCacheBar();
+      }
+    });
+  });
+
+  // Overpass Explorer controls
+  document.querySelectorAll('[data-overpass-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const preset = OVERPASS_PRESETS.find((p) => p.id === btn.dataset.overpassPreset);
+      if (!preset) return;
+      document.getElementById('op-tag-input').value = preset.tagSpec;
+      const ql = buildPresetQL(preset.tagSpec);
+      document.getElementById('op-ql-editor').value = ql;
+      executeOverpassSearch({ ql, label: preset.label });
+    });
+  });
+
+  document.getElementById('op-tag-input').addEventListener('input', (e) => {
+    const val = e.target.value.trim();
+    if (val) {
+      document.getElementById('op-ql-editor').value = buildPresetQL(val);
+    }
+  });
+
+  document.getElementById('btn-run-overpass').addEventListener('click', () => {
+    const tagInput = document.getElementById('op-tag-input').value.trim();
+    const qlEl = document.getElementById('op-ql-editor');
+    let ql = qlEl.value.trim();
+    if (!ql && tagInput) {
+      ql = buildPresetQL(tagInput);
+      qlEl.value = ql;
+    }
+    executeOverpassSearch({ ql, label: tagInput || '自訂 QL' });
+  });
+
+  document.getElementById('op-name-filter').addEventListener('input', () => {
+    state.overpassLimit = 60;
+    renderOverpassResults();
+  });
+
+  document.getElementById('op-named-only').addEventListener('change', () => {
+    state.overpassLimit = 60;
+    renderOverpassResults();
+  });
+
+  document.getElementById('btn-op-show-map').addEventListener('click', () => {
+    showOverpassOnMap(getFilteredOverpassItems(), state.overpassLabel);
+  });
+
+  document.getElementById('btn-clear-overpass-map').addEventListener('click', () => {
+    clearOverpassFromMap();
+    showToast('已清除 Overpass 臨時地圖圖層');
+  });
+
+  document.getElementById('btn-op-export-csv').addEventListener('click', () => {
+    const items = getFilteredOverpassItems();
+    if (!items.length) return;
+    const stamp = new Date().toISOString().slice(0, 10);
+    const csv = buildOverpassCsv(items, state.overpassLabel);
+    triggerDownload(`HKLocName-OSM-${stamp}.csv`, csv, 'text/csv;charset=utf-8');
+    showToast(`已匯出 ${items.length} 筆 CSV（含 ODbL 出處）`);
+  });
+
+  document.getElementById('btn-op-export-geojson').addEventListener('click', () => {
+    const items = getFilteredOverpassItems();
+    if (!items.length) return;
+    const stamp = new Date().toISOString().slice(0, 10);
+    const gj = buildOverpassGeoJson(items, state.overpassLabel);
+    triggerDownload(`HKLocName-OSM-${stamp}.geojson`, gj, 'application/geo+json;charset=utf-8');
+    showToast(`已匯出 ${items.length} 筆 GeoJSON（含 ODbL 出處）`);
   });
 
   // Field Log subtabs & Custom Place modal
@@ -1034,6 +1321,8 @@ function bindEvents() {
       lat: Number(document.getElementById('cp-lat').value),
       lng: Number(document.getElementById('cp-lng').value),
       era: document.getElementById('cp-era').value,
+      etymology_classes: document.getElementById('cp-etymology').value ? [document.getElementById('cp-etymology').value] : [],
+      chronicle_context: document.getElementById('cp-chronicle').value || '',
       categories: catRaw ? catRaw.split(/[、,，]/).map((s) => s.trim()).filter(Boolean) : ['個人田野考察'],
       summary: document.getElementById('cp-summary').value.trim(),
       origin_story: document.getElementById('cp-story').value.trim(),
@@ -1094,7 +1383,7 @@ function bindEvents() {
 
   document.getElementById('btn-preload-packs').addEventListener('click', async () => {
     const statusEl = document.getElementById('preload-status');
-    statusEl.textContent = '正在下載全部 7 個歷史文物與山野郊遊離線資料包…';
+    statusEl.textContent = '正在下載全部 9 個官方文物、山野與 OSM 離線資料包…';
     try {
       const total = await packManager.preloadAllOfflinePacks((done, count, key) => {
         statusEl.textContent = `已離線快取 ${done}/${count}：${key}.json`;

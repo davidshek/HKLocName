@@ -29,7 +29,9 @@ export const PACK_FILES = [
   'boundaries_rural',
   'hiking_trails',
   'hiking_spots',
-  'hiking_facilities'
+  'hiking_facilities',
+  'osm_nature',
+  'osm_historic'
 ];
 
 export const OVERLAY_CATALOG = {
@@ -60,7 +62,19 @@ export const OVERLAY_CATALOG = {
   fac_shelter: { pack: 'hiking_facilities', label: '涼亭／避雨亭', color: '#65A30D', group: 'facility', isExploration: false },
   fac_kiosk: { pack: 'hiking_facilities', label: '小食亭', color: '#EA580C', group: 'facility', isExploration: false },
   fac_bbq: { pack: 'hiking_facilities', label: '燒烤場地', color: '#DC2626', group: 'facility', isExploration: false },
-  fac_visitor: { pack: 'hiking_facilities', label: '郊野公園遊客中心', color: '#0F766E', group: 'facility', isExploration: false }
+  fac_visitor: { pack: 'hiking_facilities', label: '郊野公園遊客中心', color: '#0F766E', group: 'facility', isExploration: false },
+
+  // OpenStreetMap Hong Kong Natural & Folk Historic Packs (ODbL)
+  osm_bay: { pack: 'osm_nature', label: 'OSM 海灣（民間＋官方）', color: '#0E7490', group: 'osm', isExploration: true },
+  osm_peak: { pack: 'osm_nature', label: 'OSM 山峰（含行山俗稱）', color: '#5B6E2D', group: 'osm', isExploration: true },
+  osm_cape: { pack: 'osm_nature', label: 'OSM 海角／咀', color: '#0F766E', group: 'osm', isExploration: true },
+  osm_island: { pack: 'osm_nature', label: 'OSM 島嶼與礁洲', color: '#1D4ED8', group: 'osm', isExploration: true },
+  osm_saddle: { pack: 'osm_nature', label: 'OSM 山坳', color: '#6D7F34', group: 'osm', isExploration: true },
+  osm_rock: { pack: 'osm_nature', label: 'OSM 奇石與崖壁', color: '#78716C', group: 'osm', isExploration: true },
+  osm_cave: { pack: 'osm_nature', label: 'OSM 洞穴', color: '#57534E', group: 'osm', isExploration: true },
+  osm_waterfall: { pack: 'osm_nature', label: 'OSM 瀑布', color: '#0284C7', group: 'osm', isExploration: true },
+  osm_beach: { pack: 'osm_nature', label: 'OSM 沙灘', color: '#D97706', group: 'osm', isExploration: true },
+  osm_historic: { pack: 'osm_historic', label: 'OSM 民間歷史遺跡', color: '#9F1239', group: 'osm', isExploration: true }
 };
 
 export const SCENARIO_PRESETS = {
@@ -93,7 +107,17 @@ export const TIER_TO_PACK = {
   cp_attraction: 'hiking_spots',
   viewing_point: 'hiking_spots',
   campsite: 'hiking_spots',
-  tree_walk: 'hiking_spots'
+  tree_walk: 'hiking_spots',
+  osm_bay: 'osm_nature',
+  osm_peak: 'osm_nature',
+  osm_cape: 'osm_nature',
+  osm_island: 'osm_nature',
+  osm_saddle: 'osm_nature',
+  osm_rock: 'osm_nature',
+  osm_cave: 'osm_nature',
+  osm_waterfall: 'osm_nature',
+  osm_beach: 'osm_nature',
+  osm_historic: 'osm_historic'
 };
 
 export class PackManager {
@@ -470,6 +494,75 @@ export class PackManager {
           summary: `${tw.trail_zh || '樹木研習徑'}${tw.plate_no ? ` · 解說牌 ${tw.plate_no}` : ''}`,
           origin_story: `所屬研習徑：${tw.trail_zh || '—'}\n解說牌編號：${tw.plate_no || '—'}\n樹種／內容：${tw.name_zh}`,
           sources: twSrc
+        });
+      }
+    } else if (packKey === 'osm_nature') {
+      const CAT_META = {
+        bay: { tier: 'osm_bay', label: 'OSM 海灣', geoClass: 'Hydrographic', geoType: 'Bay' },
+        peak: { tier: 'osm_peak', label: 'OSM 山峰', geoClass: 'Topographic', geoType: 'Hill' },
+        cape: { tier: 'osm_cape', label: 'OSM 海角', geoClass: 'Topographic', geoType: 'Cape' },
+        island: { tier: 'osm_island', label: 'OSM 島嶼', geoClass: 'Topographic', geoType: 'Island' },
+        saddle: { tier: 'osm_saddle', label: 'OSM 山坳', geoClass: 'Topographic', geoType: 'Pass' },
+        rock: { tier: 'osm_rock', label: 'OSM 奇石崖壁', geoClass: 'Topographic', geoType: 'Rock' },
+        cave: { tier: 'osm_cave', label: 'OSM 洞穴', geoClass: 'Topographic', geoType: 'Cave' },
+        waterfall: { tier: 'osm_waterfall', label: 'OSM 瀑布', geoClass: 'Hydrographic', geoType: 'Stream' },
+        beach: { tier: 'osm_beach', label: 'OSM 沙灘', geoClass: 'Hydrographic', geoType: 'Bay' }
+      };
+      const typeMap = { n: 'node', w: 'way', r: 'relation' };
+      for (const row of data.entries || []) {
+        const [id, cat, nameZh, nameEn, aliases, ele, wiki, osmRef, lat, lng] = row;
+        const meta = CAT_META[cat] || { tier: 'osm_bay', label: 'OSM 自然地貌', geoClass: '', geoType: '' };
+        const [shortT, oid] = String(osmRef || '').split('/');
+        const osmUrl = shortT && oid ? `https://www.openstreetmap.org/${typeMap[shortT] || 'node'}/${oid}` : '';
+        const eleText = ele ? `海拔：${ele} 米\n` : '';
+        const wikiText = wiki ? `維基／Wikidata：${wiki}\n` : '';
+        items.push({
+          id,
+          tier: meta.tier,
+          packKey,
+          overlayKey: meta.tier,
+          name_zh: nameZh,
+          name_en: nameEn,
+          alt_names: aliases || [],
+          district: '香港（OSM）',
+          region: 'OSM 民間地貌',
+          place_class: meta.geoClass,
+          place_type: meta.geoType,
+          lat,
+          lng,
+          era: meta.label,
+          categories: [meta.label],
+          summary: `${meta.label}${ele ? ` · 海拔 ${ele}m` : ''}${aliases?.length ? `｜別稱：${aliases.join('、')}` : ''}`,
+          origin_story: `分類：${meta.label}（OpenStreetMap 香港社區標註）\n${eleText}${wikiText}座標：${lat.toFixed(5)}, ${lng.toFixed(5)}\n\n目前尚未內置史志正文（嚴守絕不虛構原則），歡迎於下方撰寫實地觀察、行山筆記或補充文獻。`,
+          detail_url: osmUrl,
+          sources: baseSources
+        });
+      }
+    } else if (packKey === 'osm_historic') {
+      const typeMap = { n: 'node', w: 'way', r: 'relation' };
+      for (const row of data.entries || []) {
+        const [id, subtypeZh, nameZh, nameEn, aliases, desc, wiki, osmRef, lat, lng] = row;
+        const [shortT, oid] = String(osmRef || '').split('/');
+        const osmUrl = shortT && oid ? `https://www.openstreetmap.org/${typeMap[shortT] || 'node'}/${oid}` : '';
+        const wikiText = wiki ? `維基／Wikidata：${wiki}\n` : '';
+        items.push({
+          id,
+          tier: 'osm_historic',
+          packKey,
+          overlayKey: 'osm_historic',
+          name_zh: nameZh,
+          name_en: nameEn,
+          alt_names: aliases || [],
+          district: '香港（OSM）',
+          region: 'OSM 民間遺跡',
+          lat,
+          lng,
+          era: subtypeZh || 'OSM 民間歷史遺跡',
+          categories: ['OSM 民間歷史遺跡', subtypeZh || '歷史地點'],
+          summary: `${subtypeZh || '民間遺跡'}${desc ? `｜${desc}` : ''}`,
+          origin_story: `類別：${subtypeZh || '民間歷史地點'}（OpenStreetMap historic 標籤）\n${desc ? `社區記述：${desc}\n` : ''}${wikiText}座標：${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+          detail_url: osmUrl,
+          sources: baseSources
         });
       }
     }
