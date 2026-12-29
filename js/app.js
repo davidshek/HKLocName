@@ -42,6 +42,7 @@ import {
 import { renderFieldLog } from './field-log.js';
 import {
   HISTORICAL_MAPS,
+  LAND_USE_MAPS,
   OVERLAY_CATALOG,
   PackManager,
   SCENARIO_PRESETS,
@@ -57,7 +58,7 @@ import {
   runOverpassQuery
 } from './overpass.js';
 
-const APP_VERSION = 'v5';
+const APP_VERSION = 'v6';
 const APP_CACHE_DISPLAY = `hklocname-${APP_VERSION}`;
 
 const state = {
@@ -84,6 +85,8 @@ const state = {
   mapLayer: 'archival',
   historicalMapId: '',
   historicalOpacity: 0.72,
+  landUseId: '',
+  landUseOpacity: 0.62,
   gpsRadius: 350,
   showEmptyGazetteer: false,
   enabledGeoClasses: ['Settlement', 'Topographic', 'Hydrographic'],
@@ -139,10 +142,12 @@ function updateDefaultStatusLine() {
   const contentCount = countContentPlaces();
   const overlayCount = state.activeOverlays.length;
   const histNote = state.historicalMapId ? ' · 舊圖疊加' : '';
+  const luNote = state.landUseId ? ' · 土地用途' : '';
+  const suffix = `${histNote}${luNote}`;
   if (overlayCount > 0) {
-    setStatusMsg(`已顯示 ${contentCount} 處有內容 · 已開 ${overlayCount} 個探索圖層${histNote}`);
+    setStatusMsg(`已顯示 ${contentCount} 處有內容 · 已開 ${overlayCount} 個探索圖層${suffix}`);
   } else if (state.gazetteerMeta?.total_official_geo_names) {
-    setStatusMsg(`已顯示 ${contentCount} 處有內容地名 · 總錄 ${state.gazetteerMeta.total_official_geo_names} 處${histNote}`);
+    setStatusMsg(`已顯示 ${contentCount} 處有內容地名 · 總錄 ${state.gazetteerMeta.total_official_geo_names} 處${suffix}`);
   } else {
     setStatusMsg(`全港十八區 · 共 ${contentCount} 處考據條目`);
   }
@@ -626,12 +631,21 @@ function populateCustomDistrictSelect() {
 
 function populateHistoricalMapSelect() {
   const sel = document.getElementById('select-hist-map');
-  if (!sel) return;
-  sel.innerHTML =
-    `<option value="">關閉歷史舊地圖疊加</option>` +
-    HISTORICAL_MAPS.map(
-      (m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.title)}</option>`
-    ).join('');
+  if (sel) {
+    sel.innerHTML =
+      `<option value="">關閉歷史舊地圖疊加</option>` +
+      HISTORICAL_MAPS.map(
+        (m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.title)}</option>`
+      ).join('');
+  }
+  const luSel = document.getElementById('select-landuse-map');
+  if (luSel) {
+    luSel.innerHTML =
+      `<option value="">關閉土地用途網格疊加</option>` +
+      LAND_USE_MAPS.map(
+        (m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.title)}</option>`
+      ).join('');
+  }
 }
 
 function openCustomPlaceModal(existingPlace = null, presetCoords = null) {
@@ -768,6 +782,29 @@ function syncHistoricalMapUI() {
   }
   if (pct) pct.textContent = `${Math.round(state.historicalOpacity * 100)}%`;
   if (flyBtn) flyBtn.disabled = !state.historicalMapId;
+
+  const luSel = document.getElementById('select-landuse-map');
+  const luSlider = document.getElementById('range-landuse-opacity');
+  const luPct = document.getElementById('landuse-opacity-val');
+  const luLegendWrap = document.getElementById('landuse-legend-details');
+  const luLegendImg = document.getElementById('img-landuse-legend');
+  if (luSel) luSel.value = state.landUseId;
+  if (luSlider) {
+    luSlider.value = String(Math.round(state.landUseOpacity * 100));
+    luSlider.disabled = !state.landUseId;
+  }
+  if (luPct) luPct.textContent = `${Math.round(state.landUseOpacity * 100)}%`;
+  if (luLegendWrap) {
+    luLegendWrap.classList.toggle('hidden', !state.landUseId);
+  }
+  if (luLegendImg) {
+    const meta = LAND_USE_MAPS.find((m) => m.id === state.landUseId);
+    if (meta) {
+      luLegendImg.src = `https://portal.csdi.gov.hk/server/services/common/${meta.id}/MapServer/WMSServer?request=GetLegendGraphic&version=1.3.0&format=image/png&layer=${encodeURIComponent(meta.layer)}`;
+    } else {
+      luLegendImg.removeAttribute('src');
+    }
+  }
 }
 
 function detectUserRecordPacks(recordsMap, photoPlaceIds) {
@@ -788,6 +825,10 @@ function detectUserRecordPacks(recordsMap, photoPlaceIds) {
       needed.add('osm_nature');
     } else if (id.startsWith('osm-hist-')) {
       needed.add('osm_historic');
+    } else if (id.startsWith('landsd-trig-')) {
+      needed.add('geodetic_trig');
+    } else if (id.startsWith('landsd-pos-')) {
+      needed.add('urban_civic');
     }
   }
   return Array.from(needed);
@@ -1034,6 +1075,32 @@ function bindEvents() {
     if (!state.historicalMapId) return;
     mapCtrl.setHistoricalMap(state.historicalMapId, state.historicalOpacity, true);
     closePopovers();
+  });
+
+  // PlanD Land Utilization (2018–2025) WMS Overlay Controls
+  document.getElementById('select-landuse-map').addEventListener('change', async (e) => {
+    state.landUseId = e.target.value;
+    syncHistoricalMapUI();
+    mapCtrl.setLandUseMap(state.landUseId, state.landUseOpacity);
+    await setSetting('landUseId', state.landUseId);
+    updateDefaultStatusLine();
+    if (state.landUseId) {
+      const m = LAND_USE_MAPS.find((x) => x.id === state.landUseId);
+      showToast(`已疊加 ${m?.title || '土地用途網格'}`);
+    } else {
+      showToast('已關閉土地用途網格疊加');
+    }
+  });
+
+  document.getElementById('range-landuse-opacity').addEventListener('input', (e) => {
+    const pct = Number(e.target.value);
+    state.landUseOpacity = pct / 100;
+    document.getElementById('landuse-opacity-val').textContent = `${pct}%`;
+    mapCtrl.setLandUseOpacity(state.landUseOpacity);
+  });
+
+  document.getElementById('range-landuse-opacity').addEventListener('change', async () => {
+    await setSetting('landUseOpacity', state.landUseOpacity);
   });
 
   // Scenario Preset Buttons
@@ -1383,7 +1450,7 @@ function bindEvents() {
 
   document.getElementById('btn-preload-packs').addEventListener('click', async () => {
     const statusEl = document.getElementById('preload-status');
-    statusEl.textContent = '正在下載全部 9 個官方文物、山野與 OSM 離線資料包…';
+    statusEl.textContent = '正在下載全部 11 個官方文物、山野、標高柱、市區空間與 OSM 離線資料包…';
     try {
       const total = await packManager.preloadAllOfflinePacks((done, count, key) => {
         statusEl.textContent = `已離線快取 ${done}/${count}：${key}.json`;
@@ -1528,14 +1595,16 @@ async function init() {
   syncOverlayControlsUI();
   syncHistoricalMapUI();
 
-  const [savedTheme, savedLayer, savedRadius, savedOverlays, savedHistId, savedHistOpacity] =
+  const [savedTheme, savedLayer, savedRadius, savedOverlays, savedHistId, savedHistOpacity, savedLuId, savedLuOpacity] =
     await Promise.all([
       getSetting('theme', 'system'),
       getSetting('mapLayer', 'archival'),
       getSetting('gpsRadius', 350),
       getSetting('activeOverlays', []),
       getSetting('historicalMapId', ''),
-      getSetting('historicalOpacity', 0.72)
+      getSetting('historicalOpacity', 0.72),
+      getSetting('landUseId', ''),
+      getSetting('landUseOpacity', 0.62)
     ]);
 
   applyTheme(savedTheme);
@@ -1546,6 +1615,8 @@ async function init() {
     : [];
   state.historicalMapId = savedHistId || '';
   state.historicalOpacity = Number(savedHistOpacity) || 0.72;
+  state.landUseId = savedLuId || '';
+  state.landUseOpacity = Number(savedLuOpacity) || 0.62;
 
   document.getElementById('select-gps-radius').value = String(state.gpsRadius);
   const layerRadio = document.querySelector(`input[name="map-layer"][value="${savedLayer}"]`);
@@ -1567,6 +1638,9 @@ async function init() {
   });
   if (state.historicalMapId) {
     mapCtrl.setHistoricalMap(state.historicalMapId, state.historicalOpacity, false);
+  }
+  if (state.landUseId) {
+    mapCtrl.setLandUseMap(state.landUseId, state.landUseOpacity);
   }
 
   try {

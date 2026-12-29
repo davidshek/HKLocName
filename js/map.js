@@ -10,7 +10,7 @@ import {
   haversineMeters,
   labelForGeoType
 } from './geo-utils.js';
-import { HISTORICAL_MAPS, OVERLAY_CATALOG } from './packs.js';
+import { HISTORICAL_MAPS, LAND_USE_MAPS, OVERLAY_CATALOG } from './packs.js';
 
 const HK_CENTER = [22.3193, 114.1694];
 const HK_BOUNDS = [
@@ -60,6 +60,35 @@ function createHistoricalExportLayer(datasetId, opacity = 0.72) {
   });
 }
 
+function createLandUseWmsLayer(datasetId, layerName, opacity = 0.62) {
+  const L = window.L;
+  const WmsLayer = L.GridLayer.extend({
+    createTile(coords) {
+      const tile = document.createElement('img');
+      tile.alt = '';
+      tile.setAttribute('role', 'presentation');
+      const tileSize = this.getTileSize();
+      const nwPoint = coords.scaleBy(tileSize);
+      const sePoint = nwPoint.add(tileSize);
+      const nw = this._map.unproject(nwPoint, coords.z);
+      const se = this._map.unproject(sePoint, coords.z);
+      const bbox = `${nw.lng.toFixed(6)},${se.lat.toFixed(6)},${se.lng.toFixed(6)},${nw.lat.toFixed(6)}`;
+      tile.src =
+        `https://portal.csdi.gov.hk/server/services/common/${datasetId}/MapServer/WMSServer` +
+        `?service=WMS&version=1.1.1&request=GetMap&layers=${encodeURIComponent(layerName)}` +
+        `&styles=&srs=EPSG:4326&bbox=${bbox}&width=${tileSize.x}&height=${tileSize.y}&format=image/png&transparent=true`;
+      return tile;
+    }
+  });
+  return new WmsLayer({
+    opacity,
+    maxZoom: 18,
+    minZoom: 10,
+    zIndex: 245,
+    attribution: 'Land Utilization &copy; Planning Department (CSDI)'
+  });
+}
+
 export class HKMapController {
   constructor(containerEl, { onSelectPlace, onPickCoord }) {
     this.containerEl = containerEl;
@@ -73,10 +102,13 @@ export class HKMapController {
     this.userCoords = null;
     this.pickMode = false;
 
-    // Historical HK map dynamic overlay (0 KB static footprint)
+    // Historical HK map & PlanD Land Utilization dynamic overlays (0 KB static footprint)
     this.historicalLayer = null;
     this.historicalMapId = '';
     this.historicalOpacity = 0.72;
+    this.landUseLayer = null;
+    this.landUseId = '';
+    this.landUseOpacity = 0.62;
 
     // On-demand Canvas & Vector layers
     this.canvasRenderer = window.L.canvas({ padding: 0.4 });
@@ -189,6 +221,27 @@ export class HKMapController {
     this.historicalOpacity = opacity;
     if (this.historicalLayer) {
       this.historicalLayer.setOpacity(opacity);
+    }
+  }
+
+  setLandUseMap(datasetId, opacity = this.landUseOpacity) {
+    this.landUseId = datasetId || '';
+    this.landUseOpacity = opacity;
+    if (this.landUseLayer) {
+      this.map.removeLayer(this.landUseLayer);
+      this.landUseLayer = null;
+    }
+    if (!this.landUseId) return;
+    const meta = LAND_USE_MAPS.find((m) => m.id === this.landUseId);
+    if (!meta) return;
+    this.landUseLayer = createLandUseWmsLayer(meta.id, meta.layer, this.landUseOpacity);
+    this.landUseLayer.addTo(this.map);
+  }
+
+  setLandUseOpacity(opacity) {
+    this.landUseOpacity = opacity;
+    if (this.landUseLayer) {
+      this.landUseLayer.setOpacity(opacity);
     }
   }
 
@@ -503,7 +556,11 @@ export class HKMapController {
         fillOpacity: 0.88
       });
 
-      dot.bindTooltip(`${item.name_zh}（${meta.label}）`, { direction: 'top', offset: [0, -4] });
+      const tipText =
+        item.overlayKey === 'trig_stations' && item.hkpd_m != null
+          ? `${item.name_zh}（${item.hkpd_m}m · 三角網測站）`
+          : `${item.name_zh}（${meta.label}）`;
+      dot.bindTooltip(tipText, { direction: 'top', offset: [0, -4] });
       dot.on('click', () => {
         if (this.pickMode) return;
         this.onSelectPlace(item.id);
@@ -538,6 +595,41 @@ export class HKMapController {
             <strong>${escapeHtml(nameZh || meta.label)}</strong>
             <br/><small>${escapeHtml(meta.label)}${parkZh ? ` · ${escapeHtml(parkZh)}` : ''}</small>
             ${extra ? `<br/><small>${escapeHtml(extra)}</small>` : ''}
+            ${distStr}
+          `;
+          dot.bindPopup(html).openPopup();
+        });
+
+        dot.addTo(this.overlayPointsLayer);
+      }
+    }
+
+    // 3. Multi-functional Smart Lampposts (lightweight urban positioning facility popup)
+    if (this.activeOverlays.has('smart_lampposts')) {
+      const urbanPack = this.packManager.getRawPack('urban_civic');
+      for (const row of urbanPack?.lampposts || []) {
+        const [lpNum, groundLvl, easting, northing, devices, lat, lng] = row;
+        if (!bounds.contains([lat, lng])) continue;
+
+        const dot = L.circleMarker([lat, lng], {
+          renderer: this.canvasRenderer,
+          radius: Math.max(3.5, radius - 1),
+          color: '#FFFFFF',
+          weight: 1.2,
+          fillColor: '#0284C7',
+          fillOpacity: 0.88
+        });
+
+        dot.on('click', () => {
+          if (this.pickMode) return;
+          const distStr = this.userCoords
+            ? `<br/><small>距目前位置：<strong>${escapeHtml(formatDistance(haversineMeters(this.userCoords.lat, this.userCoords.lng, lat, lng)))}</strong></small>`
+            : '';
+          const html = `
+            <strong>多功能智慧燈柱 #${escapeHtml(lpNum)}</strong>
+            <br/><small>地政總署智慧燈柱定位裝置${groundLvl != null ? ` · 地面標高 ${groundLvl} m` : ''}</small>
+            ${devices ? `<br/><small>附設設備：${escapeHtml(devices)}</small>` : ''}
+            <br/><small>HK80：E ${easting ?? '—'}, N ${northing ?? '—'}</small>
             ${distStr}
           `;
           dot.bindPopup(html).openPopup();

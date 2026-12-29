@@ -3,7 +3,7 @@
    IMPORTANT (iphone-app-pwa.md Rule #3): Increment CACHE_NAME on every update!
    ========================================================================== */
 
-const CACHE_NAME = 'hklocname-v5';
+const CACHE_NAME = 'hklocname-v6';
 const TILE_CACHE_NAME = 'hklocname-tiles-v1';
 const MAX_TILE_ENTRIES = 360;
 
@@ -66,7 +66,8 @@ async function trimTileCache() {
 function isMapTileUrl(url) {
   return (
     url.hostname === 'mapapi.hkmapservice.gov.hk' ||
-    (url.hostname === 'portal.csdi.gov.hk' && url.pathname.includes('/MapServer/export')) ||
+    (url.hostname === 'portal.csdi.gov.hk' &&
+      (url.pathname.includes('/MapServer/export') || url.pathname.includes('/MapServer/WMSServer'))) ||
     url.hostname.endsWith('tile.openstreetmap.org')
   );
 }

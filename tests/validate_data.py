@@ -21,6 +21,8 @@ EXPECTED_PACKS = {
     "hiking_facilities": ("entries",),
     "osm_nature": ("entries",),
     "osm_historic": ("entries",),
+    "geodetic_trig": ("entries",),
+    "urban_civic": ("pos", "lampposts"),
 }
 
 VALID_RAO_ETYMOLOGY = {
@@ -240,7 +242,7 @@ def main() -> int:
     print(
         f"PASS: data/places.json ({len(places)} curated across 18 districts, Rao+HKChronicles tagged) + "
         f"data/landsd_gazetteer.json ({len(seen_gids)} official LandsD geographic names) + "
-        f"{len(EXPECTED_PACKS)} v5 open-data & OSM packs ({total_pack_records} records) all validated."
+        f"{len(EXPECTED_PACKS)} v6 open-data & OSM packs ({total_pack_records} records) all validated."
     )
     return 0
 

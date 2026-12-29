@@ -22,6 +22,18 @@ export const HISTORICAL_MAPS = [
   { id: 'landsd_rcd_1637904247958_86034', year: 1970, title: '1970 九龍半島', center: [22.3200, 114.1780, 14] }
 ];
 
+// All 8 live-verified Planning Department 10m Land Utilization Raster Grids (2018–2025) via CSDI WMSServer
+export const LAND_USE_MAPS = [
+  { id: 'pland_rcd_1754559265139_25057', year: 2025, layer: 'BLU', title: '2025 全港土地用途網格（最新）' },
+  { id: 'pland_rcd_1725865972233_20687', year: 2024, layer: 'BLU', title: '2024 全港土地用途網格' },
+  { id: 'pland_rcd_1696577406166_85973', year: 2023, layer: 'BLU', title: '2023 全港土地用途網格' },
+  { id: 'pland_rcd_1665742315124_26227', year: 2022, layer: 'LUM_end2022', title: '2022 全港土地用途網格' },
+  { id: 'pland_rcd_1634024370851_27769', year: 2021, layer: 'LUM_end2021', title: '2021 全港土地用途網格' },
+  { id: 'pland_rcd_1634282545137_98227', year: 2020, layer: 'LUM_end2020', title: '2020 全港土地用途網格' },
+  { id: 'pland_rcd_1634282086807_94936', year: 2019, layer: 'LUM_end2019', title: '2019 全港土地用途網格' },
+  { id: 'pland_rcd_1634281791890_21963', year: 2018, layer: 'LUHK_end2018', title: '2018 全港土地用途網格' }
+];
+
 export const PACK_FILES = [
   'heritage_monuments',
   'heritage_graded',
@@ -31,7 +43,9 @@ export const PACK_FILES = [
   'hiking_spots',
   'hiking_facilities',
   'osm_nature',
-  'osm_historic'
+  'osm_historic',
+  'geodetic_trig',
+  'urban_civic'
 ];
 
 export const OVERLAY_CATALOG = {
@@ -74,7 +88,12 @@ export const OVERLAY_CATALOG = {
   osm_cave: { pack: 'osm_nature', label: 'OSM 洞穴', color: '#57534E', group: 'osm', isExploration: true },
   osm_waterfall: { pack: 'osm_nature', label: 'OSM 瀑布', color: '#0284C7', group: 'osm', isExploration: true },
   osm_beach: { pack: 'osm_nature', label: 'OSM 沙灘', color: '#D97706', group: 'osm', isExploration: true },
-  osm_historic: { pack: 'osm_historic', label: 'OSM 民間歷史遺跡', color: '#9F1239', group: 'osm', isExploration: true }
+  osm_historic: { pack: 'osm_historic', label: 'OSM 民間歷史遺跡', color: '#9F1239', group: 'osm', isExploration: true },
+
+  // LandsD Geodetic Trigonometric Stations & Urban Civic Spaces (v6)
+  trig_stations: { pack: 'geodetic_trig', label: '三角網測站（標高柱）', color: '#E11D48', group: 'hiking', isExploration: true },
+  public_open_space: { pack: 'urban_civic', label: '公眾休憩空間', color: '#15803D', group: 'urban', isExploration: true },
+  smart_lampposts: { pack: 'urban_civic', label: '多功能智慧燈柱', color: '#0284C7', group: 'urban', isExploration: false }
 };
 
 export const SCENARIO_PRESETS = {
@@ -91,7 +110,7 @@ export const SCENARIO_PRESETS = {
   hiking: {
     label: '山野郊遊',
     showEmptyGazetteer: false,
-    layers: ['hiking_trails', 'geopark', 'closed_trails', 'cp_attractions', 'viewing_points', 'campsites', 'fac_water', 'fac_shelter', 'fac_toilet']
+    layers: ['hiking_trails', 'geopark', 'closed_trails', 'trig_stations', 'cp_attractions', 'viewing_points', 'campsites', 'fac_water', 'fac_shelter', 'fac_toilet']
   }
 };
 
@@ -117,7 +136,9 @@ export const TIER_TO_PACK = {
   osm_cave: 'osm_nature',
   osm_waterfall: 'osm_nature',
   osm_beach: 'osm_nature',
-  osm_historic: 'osm_historic'
+  osm_historic: 'osm_historic',
+  trig_station: 'geodetic_trig',
+  public_open_space: 'urban_civic'
 };
 
 export class PackManager {
@@ -563,6 +584,78 @@ export class PackManager {
           origin_story: `類別：${subtypeZh || '民間歷史地點'}（OpenStreetMap historic 標籤）\n${desc ? `社區記述：${desc}\n` : ''}${wikiText}座標：${lat.toFixed(5)}, ${lng.toFixed(5)}`,
           detail_url: osmUrl,
           sources: baseSources
+        });
+      }
+    } else if (packKey === 'geodetic_trig') {
+      const MONU_ZH = {
+        'TYPE A BEACON': '甲類標高柱（經典黑白柱）',
+        'TYPE B BEACON': '乙類標高柱',
+        'TYPE C BEACON': '丙類標高柱',
+        'TYPE G BEACON': '庚類標高柱',
+        USM: '通用測量標誌（USM）',
+        NAIL: '測量釘',
+        'CUT MARK': '刻石標記',
+        'ANGLE IRON': '角鐵標誌',
+        'CART. CASE': '彈殼標誌'
+      };
+      for (const row of data.entries || []) {
+        const [
+          id, stnNo, zhName, stnNameEn, localityEn, monuType, hkpdM,
+          claAcc, levAcc, gpsAcc, easting, northing, zhSrc, lat, lng
+        ] = row;
+        const monuZh = MONU_ZH[monuType] || monuType || '三角網測站';
+        const displayZh = zhName ? `#${stnNo} ${zhName}` : `#${stnNo} ${stnNameEn}`;
+        const elevStr = hkpdM != null ? `${hkpdM} m` : '—';
+        const matchNote =
+          zhSrc === 'landsd'
+            ? '\n中文山名對照出處：地政總署《地理名稱》總錄精準比對'
+            : zhSrc === 'osm'
+              ? '\n中文山名對照出處：OpenStreetMap 香港山峰精準比對'
+              : '\n中文對照：官方數據未提供中文站名，原樣保留英文站名';
+
+        items.push({
+          id,
+          tier: 'trig_station',
+          packKey,
+          overlayKey: 'trig_stations',
+          stn_no: stnNo,
+          hkpd_m: hkpdM,
+          name_zh: displayZh,
+          name_en: stnNameEn,
+          district: '香港山嶺',
+          region: '大地測量控制站',
+          place_class: 'Topographic',
+          place_type: 'Hill',
+          lat,
+          lng,
+          era: hkpdM != null ? `海拔 ${hkpdM}m · 標高柱` : '三角網測站',
+          categories: ['三角網測站', monuZh],
+          summary: `測站 #${stnNo}｜海拔 ${elevStr}（HKPD）｜${monuZh}｜${localityEn || stnNameEn}`,
+          origin_story: `測站編號：#${stnNo}\n官方英文站名：${stnNameEn || '—'}\n地點（Locality）：${localityEn || '—'}\n標石／柱型：${monuZh}${monuType ? ` (${monuType})` : ''}\n香港主水平基準海拔（HKPD）：${elevStr}\n水平／高程／GPS 精度：${claAcc || '—'} / ${levAcc || '—'} / ${gpsAcc || '—'}\nHK1980 網格座標：E ${easting ?? '—'}, N ${northing ?? '—'}\nWGS84 座標：${lat.toFixed(5)}, ${lng.toFixed(5)}${matchNote}`,
+          detail_url: 'https://www.geodetic.gov.hk',
+          sources: baseSources
+        });
+      }
+    } else if (packKey === 'urban_civic') {
+      const posSrc = baseSources[0] ? [baseSources[0]] : baseSources;
+      for (const p of data.pos || []) {
+        const district = p.district || '香港';
+        items.push({
+          id: p.id,
+          tier: 'public_open_space',
+          packKey,
+          overlayKey: 'public_open_space',
+          name_zh: p.name_zh,
+          name_en: p.name_en,
+          district,
+          region: regionForDistrict(district),
+          lat: p.lat,
+          lng: p.lng,
+          era: p.hours_zh || '公眾休憩空間',
+          categories: ['公眾休憩空間', p.seating_zh || '市區歇腳'],
+          summary: `${p.address_zh || district}${p.area_sqm ? `｜約 ${p.area_sqm} m²` : ''}${p.seating_zh ? `｜${p.seating_zh}` : ''}`,
+          origin_story: `地址：${p.address_zh || '—'}\n開放時間：${p.hours_zh || '—'}\n前往方法／所處位置：${p.access_zh || '—'}\n面積：${p.area_sqm ? `約 ${p.area_sqm} 平方米` : '—'}\n業權：${p.ownership_zh || '—'}\n有蓋座位：${p.seating_zh || '—'}\n無障礙通道設施：${p.barrier_free_zh || '—'}${p.remarks_zh ? `\n備註：${p.remarks_zh}` : ''}${p.updated ? `\n官方最後更新：${p.updated}` : ''}`,
+          sources: posSrc
         });
       }
     }

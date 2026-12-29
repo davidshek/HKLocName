@@ -98,8 +98,8 @@ def main() -> int:
             errors.append("./data/landsd_gazetteer.json must be pre-cached in sw.js")
         if "/data/packs/" not in sw_text:
             errors.append("sw.js must cache lazy-loaded /data/packs/ JSON files for offline use")
-        if "portal.csdi.gov.hk" not in sw_text:
-            errors.append("sw.js should cache CSDI historical map export tiles under TILE_CACHE_NAME")
+        if "portal.csdi.gov.hk" not in sw_text or "WMSServer" not in sw_text:
+            errors.append("sw.js should cache CSDI historical map export & PlanD WMSServer tiles under TILE_CACHE_NAME")
 
         # Verify every OVERLAY_CATALOG key in js/packs.js has a matching UI checkbox in index.html
         packs_js = (ROOT_DIR / "js" / "packs.js").read_text(encoding="utf-8")

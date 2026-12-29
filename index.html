@@ -30,7 +30,7 @@
         <div class="hud-title-wrap">
           <div class="hud-title-row">
             <h1 class="hud-title">港名誌</h1>
-            <span id="app-version-badge" class="version-badge" aria-label="應用版本">v5</span>
+            <span id="app-version-badge" class="version-badge" aria-label="應用版本">v6</span>
           </div>
           <p id="status-msg" class="status-msg" role="status" aria-live="polite">載入香港地名史志資料庫…</p>
         </div>
@@ -139,6 +139,26 @@
         </div>
         <button id="btn-fly-hist-map" class="btn-secondary btn-sm" type="button" disabled>定位至舊圖涵蓋範圍</button>
       </div>
+      <div class="hist-map-box">
+        <div class="hist-map-head">
+          <strong>規劃署土地用途網格（2018–2025）</strong>
+          <small>10 米分辨率全港土地用途 WMS 動態疊加（8 年份）</small>
+        </div>
+        <select id="select-landuse-map" aria-label="選擇規劃署土地用途網格年份">
+          <option value="">關閉土地用途網格疊加</option>
+        </select>
+        <div class="hist-opacity-row">
+          <label for="range-landuse-opacity">疊加透明度</label>
+          <input id="range-landuse-opacity" type="range" min="15" max="100" value="62" disabled />
+          <span id="landuse-opacity-val">62%</span>
+        </div>
+        <details id="landuse-legend-details" class="layer-group-details hidden">
+          <summary>展開規劃署官方色彩圖例</summary>
+          <div class="landuse-legend-wrap">
+            <img id="img-landuse-legend" alt="規劃署土地用途網格官方圖例" loading="lazy" onerror="this.parentElement.textContent='離線狀態暫未能載入官方圖例圖片'" />
+          </div>
+        </details>
+      </div>
     </div>
 
     <div id="legend-popover" class="hud-popover hidden" role="dialog" aria-label="探索圖層與圖例">
@@ -188,11 +208,12 @@
       </details>
 
       <details class="layer-group-details">
-        <summary>山野郊遊與補給設施（15 圖層）</summary>
+        <summary>山野郊遊與補給設施（16 圖層）</summary>
         <div class="overlay-check-list">
           <label><input type="checkbox" data-overlay-layer="hiking_trails" /><span class="legend-dot" style="background:#1E7A46;"></span>郊野公園遠足徑（168）</label>
           <label><input type="checkbox" data-overlay-layer="geopark" /><span class="legend-dot" style="background:#B86B11;"></span>香港地質公園路線（16）</label>
           <label><input type="checkbox" data-overlay-layer="closed_trails" /><span class="legend-dot" style="background:#D90429;"></span>封閉山徑警示（即時更新）</label>
+          <label><input type="checkbox" data-overlay-layer="trig_stations" /><span class="legend-dot" style="background:#E11D48;"></span>三角網測站／標高柱（230）</label>
           <label><input type="checkbox" data-overlay-layer="country_parks" /><span class="legend-dot" style="background:#2D8A56;"></span>郊野公園範圍（25）</label>
           <label><input type="checkbox" data-overlay-layer="cp_attractions" /><span class="legend-dot" style="background:#1D7874;"></span>郊野公園景點（53）</label>
           <label><input type="checkbox" data-overlay-layer="viewing_points" /><span class="legend-dot" style="background:#2C7DA0;"></span>郊野觀景台（61）</label>
@@ -221,6 +242,14 @@
           <label><input type="checkbox" data-overlay-layer="osm_waterfall" /><span class="legend-dot" style="background:#0284C7;"></span>OSM 瀑布（83）</label>
           <label><input type="checkbox" data-overlay-layer="osm_beach" /><span class="legend-dot" style="background:#D97706;"></span>OSM 沙灘（80）</label>
           <label><input type="checkbox" data-overlay-layer="osm_historic" /><span class="legend-dot" style="background:#9F1239;"></span>OSM 民間歷史遺跡（553）</label>
+        </div>
+      </details>
+
+      <details class="layer-group-details">
+        <summary>市區設施與公眾空間（2 圖層）</summary>
+        <div class="overlay-check-list">
+          <label><input type="checkbox" data-overlay-layer="public_open_space" /><span class="legend-dot" style="background:#15803D;"></span>公眾休憩空間（99）</label>
+          <label><input type="checkbox" data-overlay-layer="smart_lampposts" /><span class="legend-dot" style="background:#0284C7;"></span>多功能智慧燈柱（416）</label>
         </div>
       </details>
 
@@ -324,6 +353,8 @@
                 <option value="ovt_tree">古樹名木及石牆樹（738 棵）</option>
                 <option value="hiking_trail">郊野公園遠足徑（168 條）</option>
                 <option value="geopark">香港地質公園路線（16 條）</option>
+                <option value="trig_station">三角網測站／標高柱（230 處）</option>
+                <option value="public_open_space">公眾休憩空間（99 處）</option>
                 <option value="cp_attraction">郊野公園景點（53 處）</option>
                 <option value="viewing_point">郊野觀景台（61 處）</option>
                 <option value="campsite">官方露營場地（41 處）</option>
@@ -549,9 +580,9 @@
 
           <div class="archive-card">
             <h3>離線探索資料包（行山／離島備用）</h3>
-            <p class="card-desc">歷史文物、山野郊遊與 OpenStreetMap 民間地貌資料包平時按需懶載入；出發遠足或到郊區前，可一鍵將全部 9 個資料包（約 1.8 MB）預先快取至本機，離線亦可即時查閱。</p>
+            <p class="card-desc">歷史文物、山野郊遊、三角網測站、市區公眾空間與 OpenStreetMap 民間地貌資料包平時按需懶載入；出發遠足或到郊區前，可一鍵將全部 11 個資料包（約 1.9 MB）預先快取至本機，離線亦可即時查閱。</p>
             <div class="archive-btn-stack">
-              <button id="btn-preload-packs" class="btn-secondary" type="button">一鍵預載全部 9 個離線探索資料包</button>
+              <button id="btn-preload-packs" class="btn-secondary" type="button">一鍵預載全部 11 個離線探索資料包</button>
             </div>
             <p id="preload-status" class="helper-note" role="status"></p>
           </div>
@@ -559,10 +590,10 @@
           <div class="archive-card">
             <h3>資料出處聲明與離線狀態</h3>
             <ul class="about-list">
-              <li><strong>內置資料規模</strong>：全港十八區 54 處深度史志考據、2,706 處地政總署《地理名稱》總錄，並透過 9 個按需分檔整合 24 個香港特區政府開放數據集（5,503 筆文物／鄉村／山野記錄）及 2 個 OpenStreetMap 民間自然與歷史遺跡資料包（3,398 筆，含 466 處海灣、989 座山峰及 553 處民間遺跡）。</li>
+              <li><strong>內置資料規模</strong>：全港十八區 54 處深度史志考據、2,706 處地政總署《地理名稱》總錄，並透過 11 個按需分檔整合 27 個香港特區政府開放數據集（含 230 個三角網測站／標高柱、99 處公眾休憩空間、416 支多功能智慧燈柱及 5,503 筆文物／鄉村／山野記錄）及 2 個 OpenStreetMap 民間自然與歷史遺跡資料包（3,398 筆），另提供 14 套 1889–1970 歷史舊地圖與規劃署 2018–2025 共 8 年 10 米土地用途網格動態疊加。</li>
               <li><strong>地名學分類參考</strong>：命名成因十二大類與粵語地名通名結構參考饒玖才《香港地名探索》（1998）及《香港的地名與地方歷史》（2011–2012）；歷朝建置與地區社區脈絡參考香港地方志中心編纂《香港志：自然・建置與地區概況 人口》（中華書局，2023）。</li>
-              <li><strong>地圖與開源數據版權</strong>：香港官方地圖、航拍底圖、14 套 1889–1970 歷史舊地圖及《地理名稱》總錄由地政總署 CSDI 提供；文物與山野數據來自 AMO、DEVB、CSTB、HAD 及 AFCD（經 <code>data.gov.hk</code>／CSDI）；OSM 民間地貌與 Overpass 探索數據版權屬 <strong>© OpenStreetMap contributors</strong>，依 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL</a> 授權發布。</li>
-              <li><strong>版本與快取</strong>：<span id="app-cache-ver">v5（hklocname-v5）</span></li>
+              <li><strong>地圖與開源數據版權</strong>：香港官方地圖、航拍底圖、14 套歷史舊地圖、《地理名稱》總錄、大地測量控制站（<code>landsd_rcd_1637226129981_91080</code>）、公眾休憩空間（<code>landsd_rcd_1637304969323_68704</code>）及智慧燈柱（<code>landsd_rcd_1637304187229_53696</code>）由地政總署 CSDI 提供；2018–2025 土地用途網格由規劃署經 CSDI 提供；文物與山野數據來自 AMO、DEVB、CSTB、HAD 及 AFCD；OSM 民間地貌與 Overpass 探索數據版權屬 <strong>© OpenStreetMap contributors</strong>，依 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL</a> 授權發布。</li>
+              <li><strong>版本與快取</strong>：<span id="app-cache-ver">v6（hklocname-v6）</span></li>
             </ul>
           </div>
         </div>
