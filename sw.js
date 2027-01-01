@@ -3,7 +3,7 @@
    IMPORTANT (iphone-app-pwa.md Rule #3): Increment CACHE_NAME on every update!
    ========================================================================== */
 
-const CACHE_NAME = 'hklocname-v6';
+const CACHE_NAME = 'hklocname-v7';
 const TILE_CACHE_NAME = 'hklocname-tiles-v1';
 const MAX_TILE_ENTRIES = 360;
 

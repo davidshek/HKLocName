@@ -3,13 +3,13 @@
 一款純靜態、離線優先的 **iPhone PWA**，結合香港官方地圖與深度史志考據檔案，讓你一邊行走香港十八區、一邊探索附近歷史地名的典故來源，並長期記錄田野筆記、相片與補充文獻。
 
 - **線上版（GitHub Pages HTTPS）**：[https://davidshek.github.io/HKLocName/](https://davidshek.github.io/HKLocName/)
-- **目前版本**：`v6`（Service Worker 快取 `hklocname-v6`）
+- **目前版本**：`v7`（Service Worker 快取 `hklocname-v7`）
 
 ---
 
 ## 核心功能
 
-- **全屏互動地圖＋附近歷史地名**：採用香港地政總署官方地圖 API（`mapapi.hkmapservice.gov.hk`）繁體中文底圖與航拍圖（附 OpenStreetMap 後備層），支援 GPS 定位、距離排序與純淨全屏模式。
+- **全屏互動地圖＋附近歷史地名**：採用香港地政總署官方地圖 API（`mapapi.hkmapservice.gov.hk`）繁體中文底圖與航拍圖（附 OpenStreetMap 後備層），支援解鎖至 **`z=22`** 高倍率縮放（地政總署原生高清 `z=20` ＋無白磚超放大）、GPS 定位、距離排序與純淨全屏模式。
 - **全港十八區 54 處史志考據 ＋ 2,706 處地政總署官方總錄 ＋ 24 個政府開放數據集 ＋ OpenStreetMap 民間地貌與 Overpass 探索器**：
   - 核心預載：54 處深度考據（附異說辨析、時間線、關聯地名、權威出處，並按饒玖才十二大類與《香港志》建置脈絡分類）＋ 地政總署《地理名稱》（`landsd_rcd_1648571595120_89752`）全部 2,706 處官方地名（3 大類 × 19 細類）。
   - 11 個按需懶載入探索資料包（`data/packs/`，共 9,646 筆記錄，亦可於「檔案備份」頁一鍵離線預載）：涵蓋 7 個政府文物／鄉村／山野包（5,503 筆）、地政總署 230 個三角網測站／標高柱（`geodetic_trig.json`）、99 處公眾休憩空間＋416 支多功能智慧燈柱（`urban_civic.json`），以及 2 個 OpenStreetMap 民間自然地貌與歷史遺跡包（3,398 筆）。

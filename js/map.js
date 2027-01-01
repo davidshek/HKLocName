@@ -54,7 +54,8 @@ function createHistoricalExportLayer(datasetId, opacity = 0.72) {
   });
   return new HistLayer({
     opacity,
-    maxZoom: 19,
+    maxNativeZoom: 19,
+    maxZoom: 22,
     minZoom: 11,
     zIndex: 250
   });
@@ -82,7 +83,8 @@ function createLandUseWmsLayer(datasetId, layerName, opacity = 0.62) {
   });
   return new WmsLayer({
     opacity,
-    maxZoom: 18,
+    maxNativeZoom: 18,
+    maxZoom: 22,
     minZoom: 10,
     zIndex: 245,
     attribution: 'Land Utilization &copy; Planning Department (CSDI)'
@@ -130,7 +132,7 @@ export class HKMapController {
       center: HK_CENTER,
       zoom: 12,
       minZoom: 10,
-      maxZoom: 19,
+      maxZoom: 22,
       zoomControl: false,
       maxBounds: [
         [22.05, 113.70],
@@ -180,7 +182,8 @@ export class HKMapController {
     const L = window.L;
     if (layerKey === 'osm') {
       this.baseGroup = L.tileLayer(OSM_URL, {
-        maxZoom: 19,
+        maxNativeZoom: 19,
+        maxZoom: 22,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
       }).addTo(this.map);
       return;
@@ -192,8 +195,8 @@ export class HKMapController {
         ? 'Aerial Photograph from <a href="https://portal.csdi.gov.hk/" target="_blank" rel="noopener">Lands Department (CSDI)</a>'
         : 'Map from <a href="https://portal.csdi.gov.hk/" target="_blank" rel="noopener">Lands Department (CSDI)</a>';
 
-    const baseTile = L.tileLayer(baseUrl, { minZoom: 10, maxZoom: 19, attribution: credit });
-    const labelTile = L.tileLayer(LANDSD_LABEL_TC_URL, { minZoom: 10, maxZoom: 19, pane: 'overlayPane' });
+    const baseTile = L.tileLayer(baseUrl, { minZoom: 10, maxNativeZoom: 20, maxZoom: 22, attribution: credit });
+    const labelTile = L.tileLayer(LANDSD_LABEL_TC_URL, { minZoom: 10, maxNativeZoom: 20, maxZoom: 22, pane: 'overlayPane' });
     this.baseGroup = L.layerGroup([baseTile, labelTile]).addTo(this.map);
   }
 
@@ -324,7 +327,7 @@ export class HKMapController {
     const L = window.L;
     const bounds = this.map.getBounds().pad(0.15);
     const zoom = this.map.getZoom();
-    const radius = zoom >= 15 ? 6 : zoom >= 13 ? 5 : 3.5;
+    const radius = zoom >= 19 ? 7.5 : zoom >= 15 ? 6 : zoom >= 13 ? 5 : 3.5;
 
     for (const place of this.emptyGazetteerPlaces) {
       if (!this.enabledGeoClasses.has(place.place_class)) continue;
@@ -537,7 +540,7 @@ export class HKMapController {
     const L = window.L;
     const bounds = this.map.getBounds().pad(0.15);
     const zoom = this.map.getZoom();
-    const radius = zoom >= 15 ? 6.5 : zoom >= 13 ? 5 : 4;
+    const radius = zoom >= 19 ? 7.5 : zoom >= 15 ? 6.5 : zoom >= 13 ? 5 : 4;
 
     // 1. Exploration point layers from loaded packs (excluding trails which already render as polylines)
     for (const item of this.packManager.getAllLoadedExplorationItems()) {
@@ -698,7 +701,7 @@ export class HKMapController {
     this.overpassLayer.clearLayers();
   }
 
-  flyToCoord(lat, lng, label = '', zoom = 15) {
+  flyToCoord(lat, lng, label = '', zoom = 17) {
     if (this.focusPlaceMarker) {
       this.map.removeLayer(this.focusPlaceMarker);
       this.focusPlaceMarker = null;
@@ -749,7 +752,7 @@ export class HKMapController {
     }
   }
 
-  flyToPlace(place, zoom = 15) {
+  flyToPlace(place, zoom = 17) {
     if (this.focusPlaceMarker) {
       this.map.removeLayer(this.focusPlaceMarker);
       this.focusPlaceMarker = null;

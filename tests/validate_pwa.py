@@ -142,6 +142,8 @@ def main() -> int:
         errors.append("js/map.js must not use deprecated mapapi.geodata.gov.hk domain")
     if "mapapi.hkmapservice.gov.hk" not in map_js:
         errors.append("js/map.js must use current official mapapi.hkmapservice.gov.hk domain")
+    if "maxZoom: 22" not in map_js or "maxNativeZoom: 20" not in map_js:
+        errors.append("js/map.js must support maxZoom: 22 with LandsD maxNativeZoom: 20")
 
     if errors:
         print(f"PWA VALIDATION FAILED ({len(errors)} issues):")

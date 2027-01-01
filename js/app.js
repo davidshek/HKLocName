@@ -58,7 +58,7 @@ import {
   runOverpassQuery
 } from './overpass.js';
 
-const APP_VERSION = 'v6';
+const APP_VERSION = 'v7';
 const APP_CACHE_DISPLAY = `hklocname-${APP_VERSION}`;
 
 const state = {
@@ -411,7 +411,7 @@ function locatePlaceOnMap(placeId) {
   closeDossier();
   switchTab('map');
   setNearbySheetState('peek');
-  mapCtrl.flyToPlace(place, 15);
+  mapCtrl.flyToPlace(place, 17);
 }
 
 async function openPlaceDossier(placeId) {
@@ -929,7 +929,7 @@ function renderOverpassResults() {
       if (!it) return;
       switchTab('map');
       setNearbySheetState('peek');
-      mapCtrl.flyToCoord(it.lat, it.lng, it.name_zh, 15);
+      mapCtrl.flyToCoord(it.lat, it.lng, it.name_zh, 17);
     });
   });
 
